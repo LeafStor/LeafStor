@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [First milestone](first-milestone.md) · [Block storage](block-storage.md) · [Object store](object-store.md) · [Operations console](management.md)
 
-Build an integrated storage system from the physical devices up. LeafStor will own device I/O, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
+Build an integrated storage system from the physical devices up. LeafStor will own the device binding and I/O contract, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The initial implementation uses SPDK bdev for I/O transport. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
 
-This document describes the target. Only the [M1 contract](first-milestone.md) defines the initial deliverable. Nothing here has been implemented. Boxes describe responsibilities. They can share one process, one repository and one release.
+This document describes the target. The [M1 contract](first-milestone.md) defines the initial deliverable. See [project progress](../PROGRESS.md) for what works today. Boxes describe responsibilities. They can share one process, one repository and one release.
 
 ## System map
 
@@ -46,6 +46,8 @@ Solid arrows show calls and data exchange. Dotted arrows publish observations. A
 
 The block service is a component in its own right. It must pass read, write, boundary and crash tests without the object store. Its first consumer is the object store. Exporting volumes over a network would require a separate protocol and ownership decision. An object-owned volume cannot be simultaneously exposed for unrelated writable block access.
 
+The first implementation is C17 on Ubuntu Linux. A single owner thread submits operations through a LeafStor volume to an SPDK bdev adapter. Its test harness uses a disposable regular-file AIO bdev. A deterministic backend exercises the same volume logic without SPDK. SPDK supplies I/O machinery; LeafStor still validates its mapping, identity, ownership and durability assumptions. See [decision 008](decisions/README.md#008--use-c-and-spdk-bdev-for-the-first-data-path).
+
 ## Keep the two allocators separate
 
 The **pool** grants a volume an address range. The **object allocator** manages free blocks inside that volume. When an object is deleted, the space becomes reusable inside the volume only after its old readers and protected roots expire. The pool still owns the same physical reservation. A future thin-provisioned pool would need explicit discard, crash ordering and overcommit policies.
@@ -71,4 +73,4 @@ The object data path may continue during a UI or monitoring outage while its own
 - The initial deployment target is one host. A future multi-node design needs fencing, membership, a failure-domain model and a separate distributed commit protocol. RAID alone provides no node failover.
 - The first proposed redundant layout is a two-device mirror. Parity layouts require a separate write-hole recovery design and fault campaign.
 - The management API is authoritative for live state and jobs. Prometheus is proposed for metrics and alert evaluation. The Web console presents both sources with freshness information.
-- The implementation language, transport, user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.
+- C17, Ubuntu Linux and SPDK bdev are selected for the first data path. Network transports, the user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.

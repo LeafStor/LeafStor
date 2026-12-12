@@ -1,6 +1,6 @@
 # LeafStor
 
-[繁體中文](README.zh-TW.md) · [繁中設計導讀](docs/design.zh-TW.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
+[Progress](PROGRESS.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
 
 **An open-source storage system, from block I/O to the operator's console.**
 
@@ -8,7 +8,7 @@ I want to build the block layer, manage disks and volumes, protect data with RAI
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
 
-> **Design stage.** The repository contains specifications and acceptance criteria. No storage service, RAID implementation, monitoring endpoint or Web console ships yet. There are no published benchmark results.
+The C17 block prototype uses SPDK bdev for I/O. LeafStor defines the volume boundaries, object format and publication protocol. See [project progress](PROGRESS.md) for test results and next steps, or follow the [development guide](docs/development.md) to run the tests on Ubuntu.
 
 ## Why I started this
 
@@ -72,7 +72,7 @@ The object design uses **16 KiB metadata pages**, **4 KiB logical blocks** and c
 
 ## Help test the idea
 
-A useful first contribution is a small example that breaks a design rule. Try a prefix boundary, a failed mirror flush or a drive replacement after a stale inventory check. [Open a focused issue or pull request](CONTRIBUTING.md) in English or Traditional Chinese. Please keep confidential material and real device images out of the repository.
+A useful first contribution is a small example that breaks a design rule. Try a prefix boundary, a failed mirror flush or a drive replacement after a stale inventory check. [Open a focused issue or pull request](CONTRIBUTING.md). Please keep confidential material and real device images out of the repository.
 
 The project is maintained through review. Spam, harassment, unreviewed bulk changes and attempts to bypass review may be closed or restricted. See the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
 

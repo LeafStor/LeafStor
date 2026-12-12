@@ -4,6 +4,8 @@
 
 These cases are proposed tests. Each needs an independent oracle, a reproducible initial state and a failure trace. Keep M1 focused on the single-device tests. Run the later cases when the corresponding interfaces exist.
 
+The current [block tests and SPDK image harness](development.md) exercise selected single-device behaviors from B01 and B02. Report the individual checks and backend actually run; their existence does not mark either whole system case or M1 as complete.
+
 ## Volume and protection
 
 | ID | Inject or arrange | Required outcome |

@@ -20,3 +20,8 @@ Thumbs.db
 *.raw
 *.trace
 *.core
+
+# Local builds and externally fetched dependencies
+/build/
+/.deps/
+/.zig-cache/

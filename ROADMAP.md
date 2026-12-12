@@ -2,7 +2,7 @@
 
 [Home](README.md) · [System architecture](docs/architecture.md) · [First milestone](docs/first-milestone.md) · [Contribute](CONTRIBUTING.md)
 
-**Current state · design review.** All milestones are planned. The first milestone is to write an object to one block device and read it back after restart. Start the data path now. Management and monitoring have defined interfaces so they can grow without changing that first success criterion.
+Each milestone defines a deliverable and the evidence required to complete it. See [project progress](PROGRESS.md) for the current implementation, test results and next steps.
 
 | Stage | Deliverable | Exit evidence |
 | --- | --- | --- |

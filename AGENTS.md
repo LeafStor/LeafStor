@@ -1,6 +1,8 @@
 # LeafStor contributor guidance
 
-Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md) and the relevant [design decisions](docs/decisions/README.md) before editing. This is a design-stage project. Keep the scope of a change aligned with the request.
+Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md) and the relevant [design decisions](docs/decisions/README.md) before editing. See [project progress](PROGRESS.md) for the implementation status. Keep the scope of a change aligned with the request.
+
+By default, use a short branch name without a prefix, such as `spdk-block-foundation`.
 
 ## Preserve the design contract
 
@@ -11,7 +13,7 @@ Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md
 - Keep the disk format, operation semantics, crash protocol and their examples consistent. If the design changes, update the affected verification cases and explain the trade-off.
 - Check byte offsets, lengths, alignment, endianness, units and overflow. Distinguish a logical page read from a device command.
 - For a change to durability or reclamation, walk through an interrupted commit and a pinned reader. State exactly when success is acknowledged and when an old block can be reused.
-- Keep README introductions in English and Traditional Chinese aligned. The detailed English specifications define the proposed storage contract.
+- Keep the README consistent with the detailed specifications that define the proposed storage contract.
 
 ## Safe testing
 
@@ -19,4 +21,4 @@ Default to synthetic keys and disposable images. Hardware acceptance requires ex
 
 ## Before handoff
 
-Review the full diff, check changed links and examples, and run the applicable Git whitespace checks. Name the checks actually performed and anything still unverified. This repository currently has no executable test suite. Never report a design case as a passing engine test.
+Review the full diff, check changed links and examples, and run the applicable Git whitespace checks. Run the applicable [block tests](docs/development.md) for code changes. Name the checks actually performed and anything still unverified. Distinguish deterministic block tests, SPDK image runs and hardware acceptance. Never report a planned design case as a passing engine test.

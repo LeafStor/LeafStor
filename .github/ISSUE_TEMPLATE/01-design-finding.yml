@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        English and Traditional Chinese are welcome. Use synthetic examples.
+        Use synthetic examples.
         Keep security-sensitive details private. See SECURITY.md first.
   - type: input
     id: section

@@ -2,7 +2,7 @@
 
 [System](architecture.md) · [M1](first-milestone.md) · [Volume format](format.md) · [System tests](system-verification.md)
 
-The block subsystem owns the mapping from a volume address to media. It can be exercised without creating a bucket. A generic OS block I/O interface supplies transport. The proposed volume, allocation and protection policies belong to LeafStor.
+The block subsystem owns the mapping from a volume address to media. It can be exercised without creating a bucket. The initial C implementation uses SPDK bdev for transport, starting with its Linux AIO file backend. The proposed volume, allocation and protection policies belong to LeafStor.
 
 ## Volume contract
 
@@ -22,6 +22,14 @@ Distinguish bad input, unsupported operation, stale handle, read-only, busy, out
 ### M1 I/O boundaries
 
 Use an exclusively owned device handle. Verify that each physical sector divides the 4 KiB engine block size, or reject the device in M1. Enforce the adapter's buffer alignment and transfer limits as well. File-based injection and raw I/O must share the same range checks and error model. At the volume boundary, distinguish a rejected request with no issued writes from a transfer that may have partially reached media.
+
+### Current implementation boundary
+
+The [block prototype](development.md) serializes operations on one owner thread and permits one outstanding volume request. Transfer splitting is sequential. The backend interface uses member byte offsets; the public volume API uses 4 KiB LBAs. An accepted operation completes through a deferred callback. Submission acceptance and a write completion do not acknowledge durability. A flush succeeds only through its completion callback after prior transfers finish. SPDK event callbacks must not block waiting for work on the same thread.
+
+This first implementation rejects unsupported geometry or barriers and fences admission after uncertain I/O. Closing with an outstanding request returns busy; the caller drains it before releasing backend resources. Close never implies flush. The file harness checks a separate fixture manifest and holds the backing inode open with an advisory lock. This establishes cooperative ownership of a disposable test image, not exclusive ownership of a raw device against the kernel or unrelated programs. A bdev name or UUID alone does not establish backing-device identity.
+
+These choices leave the [two-flush object protocol](recovery.md) unchanged. The current code does not initialize an object volume, publish a catalog or reclaim object allocations. SPDK Blobstore, lvol and RAID are outside this first adapter; using them later requires a separate mapping and recovery decision.
 
 ## Worked address translation
 

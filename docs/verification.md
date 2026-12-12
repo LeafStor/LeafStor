@@ -14,7 +14,7 @@ Use an independent sorted map from bucket and raw key bytes to complete payloads
 | --- | --- | --- |
 | F01 | Encode the [two-key leaf](format.md#worked-leaf-at-lba-100) and decode it independently. | Offsets 16315 and 16246, free bounds 147 and 16246. The second key ends with bytes from [16310,16315). |
 | F02 | Add `photo/2025/z.jpg` to F01 and remove it again. | The shared prefix contracts to `photo/202` then expands to `photo/2026/`. All original keys survive. |
-| F03 | Use a single key, a key equal to its page prefix, and two UTF-8 keys `一` and `丁`. | Empty suffixes round-trip. The last pair shares bytes `e4 b8`, which alone do not form complete UTF-8. |
+| F03 | Use a single key, a key equal to its page prefix, and two UTF-8 keys encoded as `e4 b8 80` (U+4E00) and `e4 b8 81` (U+4E01). | Empty suffixes round-trip. The last pair shares bytes `e4 b8`, which alone do not form complete UTF-8. |
 | F04 | Flip a checksum bit. Separately, recompute valid checksums over overlapping slots, bad lengths, an invalid child LBA and a cycle. | Reject each page or traversal safely, without an out-of-bounds read, loop or unbounded allocation. |
 | F05 | Try 0, 1, 1,024 and 1,025 key bytes. Preserve `a//b`, `a/../b`, embedded zero and both Unicode normalization forms of é. | Accept exactly the permitted lengths and valid encodings. Distinct byte strings remain distinct keys. |
 | F06 | Insert enough nearly identical long keys to split a leaf, internal page and root. Delete the first key of an interior subtree. | Re-encoding fits every page. Each separator equals its right subtree minimum. All leaves remain at the same depth. |

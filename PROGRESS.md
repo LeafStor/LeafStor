@@ -1,0 +1,26 @@
+# LeafStor progress
+
+[Home](README.md) · [Roadmap](ROADMAP.md) · [M1 requirements](docs/first-milestone.md) · [Development guide](docs/development.md)
+
+**2026-12-12 · M1 in progress.** LeafStor can write blocks to a disposable image through SPDK, flush them and read them back in a new process. The object engine is still planned. The next step is to initialize an object volume and reopen it safely.
+
+## What works
+
+The C17 [block layer](docs/block-storage.md#current-implementation-boundary) maps 4 KiB volume blocks onto one member and leaves its first 4 MiB untouched. One writer submits one request at a time. The volume rejects invalid ranges before issuing I/O and stops accepting requests after an uncertain transfer or flush.
+
+## Tested on Ubuntu 24.04.5 LTS
+
+| Check | Result |
+| --- | --- |
+| Block simulator | All 15 tests passed, including short transfers, ownership loss and failed flushes. |
+| Memory and undefined behavior checks | The same 15 tests passed with AddressSanitizer, leak detection and UndefinedBehaviorSanitizer. |
+| SPDK v26.09 AIO | A new process read back the first and last volume blocks. A comparison of the entire 16 MiB image confirmed that only those two blocks changed. |
+
+The [validation record](docs/validation/2026-12-12-block-foundation.md) documents partial coverage of [M1-01](docs/first-milestone.md#exit-evidence). Raw device ownership and physical power-loss behavior remain unverified. No performance benchmarks have been published.
+
+## Remaining M1 work
+
+1. **Initialize and reopen a volume.** Write both root slots at generation 1 during explicit initialization. On reopen, verify the volume UUID and validate the slots before allowing writes. Leave an unfamiliar image untouched.
+2. **Store one object.** Create bucket `lab`, write `logs/2026/a.bin` with 4,097 bytes and compare every byte after restart. Repeat with an 8,193-byte replacement, an empty object and a 1 MiB object.
+3. **Test recovery and errors.** Interrupt the [two-flush commit](docs/recovery.md), simulate torn slot writes and check allocation recovery. Exercise size, capacity and integrity errors.
+4. **Verify the device path.** Repeat the [M1 demonstration](docs/first-milestone.md#demonstration-trace) on an explicitly authorized disposable block device after confirming its identity and exclusive ownership.
