@@ -1,0 +1,35 @@
+name: Design finding
+description: Show a contradiction, broken invariant or missing edge case.
+title: "[Design] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Traditional Chinese are welcome. Use synthetic examples.
+        Keep security-sensitive details private. See SECURITY.md first.
+  - type: input
+    id: section
+    attributes:
+      label: Document and section
+      placeholder: docs/operations.md, continuation across calls
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest example
+      description: Identify the layer and give synthetic inputs, a sequence of operations or the exact failure point.
+    validations:
+      required: true
+  - type: textarea
+    id: mismatch
+    attributes:
+      label: Expected result and observed contradiction
+      description: Which rule would fail? Distinguish a paper trace from a test you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Suggested acceptance case
+      description: What should a corrected design demonstrate?

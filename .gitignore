@@ -1,0 +1,22 @@
+# Local tools
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Disposable device images and local measurements
+/scratch/
+/bench-results/
+*.img
+*.raw
+*.trace
+*.core

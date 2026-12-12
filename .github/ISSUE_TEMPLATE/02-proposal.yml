@@ -1,0 +1,25 @@
+name: Design proposal
+description: Propose a focused change to a storage trade-off or a design decision.
+title: "[Proposal] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Workload and problem
+      description: What specific cost or correctness issue motivates this change?
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed change and alternative
+      description: Include at least one drawback. Identify the component and milestone. Explain any effect on data safety or operation of the system.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How could we verify or disprove this?
+      description: Provide a small example, an experiment or a source. Identify estimates explicitly.
+    validations:
+      required: true

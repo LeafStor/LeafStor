@@ -1,0 +1,16 @@
+name: Request a private reporting channel
+description: Use only if the private vulnerability form is unavailable. Do not include details.
+title: "Private reporting channel requested"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Leave the title unchanged and do not include
+        any details of your finding. A maintainer can enable private reporting.
+  - type: checkboxes
+    id: request
+    attributes:
+      label: Private contact
+      options:
+        - label: Please enable a private reporting channel. I have included no sensitive details.
+          required: true
