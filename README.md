@@ -1,8 +1,8 @@
-# LeafStor
+# [![LeafStor](docs/assets/leafstor-banner.jpeg)](docs/assets/leafstor-banner.jpeg)
 
 [Progress](PROGRESS.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
 
-**An open-source storage system, from block I/O to the operator's console.**
+**LeafStor is an open-source storage system in development.** The banner shows the planned architecture, from block I/O to the operator's console.
 
 I want to build the block layer, manage disks and volumes, protect data with RAID, and serve objects directly from that storage. The same system should let an operator see a failed drive, understand which volumes are affected and follow a replacement through rebuild and verification.
 
