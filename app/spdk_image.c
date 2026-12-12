@@ -2,6 +2,7 @@
 /* Disposable Linux regular-file smoke harness, not a hardware adapter. */
 #define _GNU_SOURCE
 #include "leafstor/block.h"
+#include "object_image.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -29,6 +30,8 @@ enum step { WRITE_FIRST, WRITE_LAST, FLUSH, READ_FIRST, READ_LAST, FINISHED };
 
 struct harness {
     struct ls_volume volume;
+    struct object_command *command;
+    int command_result;
     struct spdk_bdev_desc *desc;
     struct spdk_bdev *bdev;
     struct spdk_io_channel *channel;
@@ -282,6 +285,13 @@ static void shutdown_requested(void)
     }
 }
 
+static void stop_object(void *context, int result)
+{
+    struct harness *h = context;
+    h->command_result = result;
+    stop_harness(h, result);
+}
+
 static void open_harness(void *context)
 {
     struct harness *h = context;
@@ -328,6 +338,10 @@ static void open_harness(void *context)
         stop_harness(h, 1);
         return;
     }
+    if (h->command != NULL) {
+        object_start(h->command, &h->volume, stop_object, h);
+        return;
+    }
     /* Rejected ranges must not reach SPDK or mutate even a single byte. */
     if (ls_volume_write(&h->volume, h->volume.capacity_blocks, 1, h->bytes,
                         sizeof(h->bytes), completed, h) != LS_ERR_RANGE ||
@@ -361,27 +375,6 @@ static void start_harness(void *context)
     }
 }
 
-static int hex_id(const char *text, uint8_t *bytes)
-{
-    size_t i;
-    if (strlen(text) != LS_IDENTITY_BYTES * 2) {
-        return -1;
-    }
-    for (i = 0; i < LS_IDENTITY_BYTES; ++i) {
-        unsigned a, b;
-        char hi = text[i * 2], lo = text[i * 2 + 1];
-        a = hi >= '0' && hi <= '9' ? (unsigned)(hi - '0') :
-            hi >= 'a' && hi <= 'f' ? (unsigned)(hi - 'a' + 10) : 16;
-        b = lo >= '0' && lo <= '9' ? (unsigned)(lo - '0') :
-            lo >= 'a' && lo <= 'f' ? (unsigned)(lo - 'a' + 10) : 16;
-        if (a > 15 || b > 15) {
-            return -1;
-        }
-        bytes[i] = (uint8_t)(a * 16 + b);
-    }
-    return 0;
-}
-
 static int decimal_value(const char *text, uintmax_t *result)
 {
     uintmax_t value = 0;
@@ -404,11 +397,12 @@ static int decimal_value(const char *text, uintmax_t *result)
     return 0;
 }
 
-static int bind_fixture(const char *image, const char *manifest, const char *expected)
+static int bind_fixture(const char *image, const char *manifest, const char *expected,
+                        const char *volume_id)
 {
     struct stat st;
     uintmax_t device, inode, size;
-    char id[33], tail, device_text[32], inode_text[32], size_text[32];
+    char id[33], uuid[33], tail, device_text[32], inode_text[32], size_text[32];
     FILE *file;
     int fd = open(manifest, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) {
@@ -424,10 +418,19 @@ static int bind_fixture(const char *image, const char *manifest, const char *exp
         close(fd);
         return -1;
     }
-    /* A separate expected ID prevents accidentally selecting another manifest. */
-    if (fscanf(file, "LEAFSTOR-IMAGE-1 %31s %31s %31s %32s", device_text, inode_text, size_text, id) != 4 ||
-        fscanf(file, " %c", &tail) != EOF || strcmp(id, expected) != 0 ||
-        hex_id(id, app.fixture_id) != 0 ||
+    /* Distinct manifests prevent the block smoke writer from using an object
+     * fixture. The expected member and volume IDs come from the caller. */
+    bool valid;
+    if (volume_id != NULL) {
+        valid = fscanf(file, "LEAFSTOR-OBJECT-1 %31s %31s %31s %32s %32s",
+                       device_text, inode_text, size_text, id, uuid) == 5 &&
+                strcmp(uuid, volume_id) == 0;
+    } else {
+        valid = fscanf(file, "LEAFSTOR-IMAGE-1 %31s %31s %31s %32s",
+                       device_text, inode_text, size_text, id) == 4;
+    }
+    if (!valid || fscanf(file, " %c", &tail) != EOF || ferror(file) ||
+        strcmp(id, expected) != 0 || !image_hex(id, app.fixture_id, sizeof(app.fixture_id)) ||
         decimal_value(device_text, &device) != 0 || decimal_value(inode_text, &inode) != 0 ||
         decimal_value(size_text, &size) != 0 || size != IMAGE_BYTES) {
         fclose(file);
@@ -451,7 +454,7 @@ static int bind_fixture(const char *image, const char *manifest, const char *exp
     return 0;
 }
 
-int main(int argc, char **argv)
+static int run_harness(void)
 {
     struct spdk_app_opts opts;
     struct spdk_iobuf_opts iobuf_opts = {0};
@@ -460,24 +463,13 @@ int main(int argc, char **argv)
     char core_list[32];
     size_t core;
     int result;
-    if (argc != 5 || (strcmp(argv[4], "write") != 0 && strcmp(argv[4], "verify") != 0)) {
-        fprintf(stderr, "Usage: %s IMAGE MANIFEST EXPECTED_32HEX_ID write|verify\n", argv[0]);
-        return 2;
-    }
-    if (bind_fixture(argv[1], argv[2], argv[3]) != 0) {
-        fprintf(stderr, "Fixture identity, regular-file permissions, or exclusive lock rejected\n");
-        return 2;
-    }
-    app.step = strcmp(argv[4], "write") == 0 ? WRITE_FIRST : READ_FIRST;
     CPU_ZERO(&allowed);
     if (sched_getaffinity(0, sizeof(allowed), &allowed) != 0) {
-        close(app.image_fd);
         return 2;
     }
     for (core = 0; core < CPU_SETSIZE && !CPU_ISSET(core, &allowed); ++core) {
     }
     if (core == CPU_SETSIZE) {
-        close(app.image_fd);
         return 2;
     }
     snprintf(core_list, sizeof(core_list), "[%zu]", core);
@@ -506,11 +498,53 @@ int main(int argc, char **argv)
     bdev_opts.iobuf_large_cache_size = 4;
     if (spdk_iobuf_set_opts(&iobuf_opts) != 0 || spdk_bdev_set_opts(&bdev_opts) != 0) {
         fprintf(stderr, "Cannot configure bounded SPDK pools\n");
-        close(app.image_fd);
         return 1;
     }
     result = spdk_app_start(&opts, start_harness, &app);
     spdk_app_fini();
+    return result == 0 ? 0 : (app.command_result != 0 ? app.command_result : 1);
+}
+
+int main(int argc, char **argv)
+{
+    static struct object_command command;
+    FILE *output = NULL;
+    if (argc == 5 && (strcmp(argv[4], "write") == 0 || strcmp(argv[4], "verify") == 0)) {
+        app.step = strcmp(argv[4], "write") == 0 ? WRITE_FIRST : READ_FIRST;
+    } else if (argc >= 6 && object_parse(&command, argc - 4, argv + 4)) {
+        app.command = &command;
+    } else {
+        fprintf(stderr, "Usage: %s IMAGE MANIFEST FIXTURE_HEX "
+                "{ write | verify | init UUID_HEX | create UUID_HEX BUCKET | "
+                "put UUID_HEX BUCKET KEY_HEX SIZE | get UUID_HEX BUCKET KEY_HEX }\n", argv[0]);
+        return 2;
+    }
+    if (bind_fixture(argv[1], argv[2], argv[3], app.command != NULL ? argv[5] : NULL) != 0) {
+        fprintf(stderr, "Fixture identity, regular-file permissions, or exclusive lock rejected\n");
+        return 2;
+    }
+    /* Isolate raw GET output from framework messages and write it only after
+     * the event loop exits. A blocked reader cannot stall the storage thread. */
+    if (app.command != NULL && command.request.op == LS_OBJ_GET) {
+        int fd = dup(STDOUT_FILENO);
+        if (fd < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0 ||
+            (output = fdopen(fd, "wb")) == NULL) {
+            if (fd >= 0) {
+                close(fd);
+            }
+            close(app.image_fd);
+            return 1;
+        }
+    }
+    int result = run_harness();
     close(app.image_fd);
-    return result == 0 ? 0 : 1;
+    if (output != NULL) {
+        if (result == 0 && fwrite(command.body, 1, command.bytes, output) != command.bytes) {
+            result = 1;
+        }
+        if (fclose(output) != 0) {
+            result = 1;
+        }
+    }
+    return result;
 }
