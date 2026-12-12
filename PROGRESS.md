@@ -32,5 +32,6 @@ See the [object validation record](docs/validation/2026-12-12-object-round-trip.
 ## Current priorities
 
 - Keep the focus on object correctness. Expand fault coverage and verify recovery across more sequences of overwrites and reopens.
+- [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Start with a deterministic free-space model and [pressure cases](docs/space-validation.md). Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work. The estimates are analytical.
 - Device I/O development, RAID, drive failures and replacement are on hold. Raw devices and physical power loss remain unverified.
 - Preserve [backend independence](docs/decisions/README.md#009--keep-storage-backends-replaceable). The [two-way POSIX and SPDK image experiment](docs/system-verification.md#backend-compatibility) remains pending.

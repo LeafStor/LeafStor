@@ -14,6 +14,17 @@ Each milestone defines a deliverable and the evidence required to complete it. S
 
 Local counters and failure diagnostics belong in M1. A read-only UI and metrics prototype can start once inventory exists. M5 brings those pieces together with safe administrative actions. A network object protocol can develop alongside the local system once its semantics are specified. Neither a full S3 service nor an external block protocol is a prerequisite for M1.
 
+## Order of work on fragmented volumes
+
+Keep [M1](docs/first-milestone.md) small. Preserve its direct run, reopen and crash fixtures as regression tests. [Decision 010](docs/decisions/010-object-space.md) orders later work by the evidence each step needs.
+
+1. Build an independent allocator model on synthetic bitmaps. Check alignment, run accounting, complete reservation, rollback and reserve exhaustion against [S01–S05](docs/space-validation.md#failure-campaign). Keep first fit as a control.
+2. Add version 1 multi-page namespace and extent paths, streaming PUT and verified range GET. Track allocation cost and fragmentation locally. Validate ordinary admission before exposing DELETE under pressure.
+3. Protect pinned readers, trace both slots, enforce DELETE headroom and test recovery from a pressure-driven root advance. Exercise HEAD, LIST, DELETE, overwrite and cache limits together. Require the M2 object cases.
+4. Compare grouped placement against first fit on identical histories. Evaluate a new inline format, optional live compaction and placement hints independently. None is a prerequisite for M1. Introduce expiration hints only with defined lifecycle semantics.
+
+Coarse placement belongs to M3 or later. Keep protection, replacement and management at their existing milestones. Collect bounded local measurements before exporting monitoring data in M5.
+
 ## Good first reviews
 
 - **Can M1 survive a crash?** Track the 4,097-byte object and its 8,193-byte replacement across both flushes. Identify exactly when success becomes safe.

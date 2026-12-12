@@ -65,6 +65,7 @@ The object design uses **16 KiB metadata pages**, **4 KiB logical blocks** and c
 | How a volume maps to disks and survives a replacement | [Block storage and RAID proposal](docs/block-storage.md) |
 | How operators check health and manage a rebuild | [Management, monitoring and Web UI](docs/management.md) |
 | How a key resolves to a volume LBA | [Object store](docs/object-store.md) |
+| How to use fragmented space and still leave room for DELETE | [Space allocation decision](docs/decisions/010-object-space.md) and [cost model](docs/space-model.md) |
 | Exactly where the path string lives | [Page layout and a byte-level example](docs/format.md) |
 | Prefix scans, pagination and overwrites | [Operations and examples](docs/operations.md) |
 | When old blocks are safe to reuse after a crash | [Commit, recovery and reclamation](docs/recovery.md) |

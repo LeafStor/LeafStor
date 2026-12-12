@@ -55,3 +55,5 @@ Inject faults before and after each transfer, between 4 KiB pieces of a metadata
 | C12 | Corrupt a live leaf after OPEN. Separately, give an extent a valid leaf checksum but overlap the other slot's catalog. | A reader reports the damaged leaf and subsequent publication stops. Recovery refuses the conflicting allocation. |
 
 For every recovered image, run a separate graph walker. Compare every summary and payload against the allowed committed views. Assert that the free set is disjoint from all protected pages and extents. Validate both slots, even when only one is selected. Report the failing invariant and exact operation history before investigating throughput.
+
+The planned [S01–S11 pressure and failure campaign](space-validation.md#failure-campaign) extends these cases to fragmented placement, metadata headroom, root advance, stale ownership, compaction and alternative mappings. Run each applicable case before accepting a performance comparison.

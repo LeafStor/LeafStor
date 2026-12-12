@@ -58,6 +58,8 @@ The **pool** grants a volume an address range. The **object allocator** manages 
 
 M1 collapses pool and protection to a fixed mapping of one volume onto one member. A structure can be implicit at this stage. Its ownership must still be unambiguous. See the [worked address translation](block-storage.md#worked-address-translation).
 
+[Decision 010](decisions/010-object-space.md) keeps fine-grained fragmentation inside the object volume. A namespace locator resolves to volume runs, directly or through an object-specific extent tree. Allocation groups index free space without adding a translation to GET. Retain the [existing volume range map](block-storage.md#coarse-volume-placement) for any later backing migration. Live object compaction and pool relocation are separate transactions with different owners.
+
 ## Publication, configuration and service availability
 
 A PUT uses one open volume handle and its mapping epoch from first reservation through both flushes. A topology change must stop new admissions, drain outstanding operations and establish exclusive ownership before replacing a mapping. An old handle cannot write through a new epoch. A request with uncertain persistence is never acknowledged as successful.

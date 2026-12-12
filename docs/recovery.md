@@ -74,4 +74,10 @@ M1 serializes requests and keeps retired allocations reserved until reopen. Reus
 
 Cache entries use volume ID, pinned generation and page LBA. They hold immutable copies. Drop all cache state on reopen, never admit private pages into the committed cache and invalidate old handles before reuse. The pin covers all outstanding I/O for a view. A cache hit alone cannot keep a view valid.
 
-If a mutation cannot reserve its complete new path and payload, return out-of-space without changing the published state. A full volume can prevent even DELETE from committing. Leave configurable headroom for metadata-only mutations and test exhaustion of that reserve. Never free the old value early to force an overwrite through.
+If a mutation cannot reserve its complete new path and payload, report the missing resource without changing the published state. Under [M2 admission](space-allocation.md#reserves-and-admission) ordinary writes cannot consume the aligned DELETE reserve. Never free the old value early to force an overwrite through.
+
+## Maintenance boundaries after M1
+
+The [reclamation design](space-reclamation.md) defines an optional pressure-driven root advance. It retires the older slot by publishing the same immutable catalog at the next generation through both barriers. A later trace must still include every pin. The maintenance result is separate from the earlier DELETE. Both slots may now depend on one catalog. Its corruption must stop writable recovery.
+
+Compaction publishes new locations through the same private graph and slot protocol as a PUT. It preserves object identity and bytes. Owner hints, summaries and retired lists are expendable. After restart, reconstruct allocation and restore reserve eligibility from validated roots before ordinary writes. Exercise these paths with [S05–S10](space-validation.md#failure-campaign).

@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [Architecture](../architecture.md) · [Experiments](../evaluation.md)
 
-Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. Decision 008 selects the first implementation tools. Decision 009 keeps storage backends replaceable. A proposal that supersedes a decision should preserve the original rationale, link the replacement and identify its verification cases.
+Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. Decision 008 selects the first implementation tools. Decision 009 keeps storage backends replaceable. [Decision 010](010-object-space.md) sets the direction for fragmentation and space management after M1. A proposal that supersedes a decision should preserve the original rationale, link the replacement and identify its verification cases.
 
 ## 001 · Keep full keys in one ordered B+ tree per bucket
 
@@ -61,6 +61,10 @@ Keep library headers, types, error codes, device handles, event loops, DMA alloc
 Using a library's native buffers throughout the engine could save copies but would tie buffer lifetime and scheduling to that library. If measurements justify zero-copy I/O, define buffer ownership and completion in LeafStor terms so another adapter can implement them.
 
 A compatible backend must reopen the same volume without reformatting, data migration or changes to the core. Verify identity, ownership, geometry, mapping and flush guarantees before allowing writes. Refuse an unsafe binding. Switching backends cannot resolve an uncertain commit or authorize a retry. Use the [backend compatibility tests](../system-verification.md#backend-compatibility) to evaluate each implementation.
+
+## 010 · Allocate by object and protect metadata space
+
+The [architecture review](010-object-space.md) compares object-owned extents, a global virtual address map and a staged hybrid. Keep the version 1 mapping for M2. Add [grouped allocation and aligned reserves](../space-allocation.md) before depending on DELETE for progress. [Reclaim unreachable runs](../space-reclamation.md) before considering relocation. Inline descriptors require a separate format decision and [measured benefit](../space-validation.md#decision-gates). This refines 002 and 004. M1 stays unchanged.
 
 ## Further reading
 

@@ -52,6 +52,14 @@ A pool initially assigns thick, disjoint ranges in an array. A volume map entry 
 
 Before enabling multiple volumes, define durable, checksummed member labels and mapping records independently of the object format. Record pool and group identities, member UUID and role, layout revision, usable bounds and epoch. Reject overlaps, gaps, duplicate identities, stale members and ambiguous import. Validate configuration on all required members before publishing volumes. M1 uses one implicit range and a fixed epoch for the lifetime of its handle.
 
+### Coarse volume placement
+
+Use this same range map for a future migration, tiering or rebalance experiment. Keep contiguous thick assignments as a single entry when possible. A second per-object virtual LBA space would duplicate translation work. Compare 16, 64 and 256 MiB mapping units for movable ranges. Smaller units reduce copy cost on sparse changes and increase metadata. Larger units favor sequential moves and can strand cold blocks on expensive storage. See the [map sizing](space-model.md#capacity-and-translation).
+
+For example, a 64 MiB entry covers 16,384 volume blocks. With volume base 32768 and array base 131072, volume LBA 32775 maps to array block 131079. A new array base of 262144 would move it to block 262151 while its object locator stays 32775. The protection layer alone translates those array blocks to member sectors.
+
+Require a separate recoverable pool protocol before enabling moves. Start offline. Fence admission and drain old handles, reserve a disjoint destination, copy and verify the full range, flush it, publish a durable new mapping epoch, then retire the source after all old references expire. A crash must recover one verified map or fence import. An object generation cannot choose between mappings. Thin release also needs proof that the whole unit is dispensable, durable deallocation ordering and defined reads after release. No M1 or M2 object free initiates a discard.
+
 ## First redundant profile under consideration
 
 Start with **two-way mirroring (RAID 1)** and a conservative all-members write policy. The contract below is a proposal. No assembly or rebuild algorithm is approved for deployment.

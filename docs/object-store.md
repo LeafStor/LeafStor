@@ -68,6 +68,8 @@ The object name is stored in the namespace tree even when a hash is used in a ca
 
 A 16 KiB metadata page occupies four consecutive engine blocks. A data extent holds at most 1 MiB of logical bytes. That cap bounds checksum verification overhead on a small range read. It also makes the cost of a tiny random read into a large object an explicit benchmark question.
 
+For [M2 placement](space-allocation.md), the number of validated runs selects the version 1 locator. Zero uses empty mode, one uses direct mode, and two or more use an extent tree. A fragmented small object can therefore need a tree. The [inline list experiment](format.md#inline-list-experiment) would change leaf density and requires a future version. Allocation group IDs, placement hints and reverse owner hints never become part of a key or a caller's address.
+
 ## What the design gives up
 
 The object store owns free space inside its volume, object-level crash recovery, payload integrity and the namespace format. The block layer owns member placement and protection. The kernel still owns its block layer, and an SSD can still remap LBAs internally. Copying pages for each commit adds write traffic. Readers can delay reuse of old blocks. The initial allocator rebuild reads all reachable metadata on startup. None of those costs disappear by removing a mounted filesystem.
