@@ -46,7 +46,11 @@ Solid arrows show calls and data exchange. Dotted arrows publish observations. A
 
 The block service is a component in its own right. It must pass read, write, boundary and crash tests without the object store. Its first consumer is the object store. Exporting volumes over a network would require a separate protocol and ownership decision. An object-owned volume cannot be simultaneously exposed for unrelated writable block access.
 
-The first implementation is C17 on Ubuntu Linux. A single owner thread submits operations through a LeafStor volume to an SPDK bdev adapter. Its test harness uses a disposable regular-file AIO bdev. A deterministic backend exercises the same volume logic without SPDK. SPDK supplies I/O machinery; LeafStor still validates its mapping, identity, ownership and durability assumptions. See [decision 008](decisions/README.md#008--use-c-and-spdk-bdev-for-the-first-data-path).
+### Replaceable I/O backends
+
+The object engine addresses a LeafStor volume in 4 KiB blocks. The block core translates each request to member byte offsets and lengths. An adapter implements [`struct ls_backend`](../include/leafstor/block.h) and translates the result into a LeafStor completion. Only the adapter and its application setup need to know which library performs the I/O.
+
+The C17 prototype on Ubuntu runs the same volume logic with a deterministic simulator and an SPDK bdev adapter for disposable files. [Decision 008](decisions/README.md#008--use-c-and-spdk-bdev-for-the-first-data-path) explains the initial SPDK choice. [Decision 009](decisions/README.md#009--keep-storage-backends-replaceable) defines what must stay independent of that choice.
 
 ## Keep the two allocators separate
 

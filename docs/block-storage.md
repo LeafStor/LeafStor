@@ -35,7 +35,7 @@ These choices leave the [two-flush object protocol](recovery.md) unchanged. The 
 
 For the first single-device profile reserve **4 MiB at the front of the member**, or 1,024 engine blocks, outside the object volume. M1 leaves this area untouched and verifies the expected member identity through the local harness. It does not create RAID membership metadata. Record the member identity and expected volume UUID in a local fixture manifest outside the object volume. Require both to match on reopen. The reserve leaves room to design a separate member format. Its presence alone does not make a disk convertible to RAID.
 
-Let D be usable member bytes divided by 4,096, rounded down. Require sufficient capacity for the reserve and the initial volume structures. The exported capacity is `4 × floor((D − 1024) / 4)` blocks. The adapter checks that a request fits before adding the offset. In this profile array block and volume block numbers are equal. Device block numbers below also use 4 KiB units, even on a 512-byte-sector drive.
+Let D be usable member bytes divided by 4,096, rounded down. Require sufficient capacity for the reserve and the initial volume structures. The exported capacity is `4 × floor((D − 1024) / 4)` blocks. The [LeafStor block core](../src/block.c) checks the volume range and adds the reserve exactly once. Every backend receives the resulting member byte offset. In this profile array block and volume block numbers are equal. Device block numbers below also use 4 KiB units, even on a 512-byte-sector drive.
 
 | Address in the object volume | Member placement in M1 |
 | --- | --- |

@@ -12,4 +12,5 @@ Explain any effect on block ownership, durability, redundancy, authorization, me
 
 - [ ] I read the whole diff and can explain the change.
 - [ ] I checked affected examples, links, diagrams and acceptance cases, where applicable.
+- [ ] For storage changes, I checked that the core, public APIs and disk format stay independent of the I/O library and reported any gaps in backend compatibility testing.
 - [ ] I have the right to share this material and removed all private data.

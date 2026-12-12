@@ -20,6 +20,17 @@ The current [block tests and SPDK image harness](development.md) exercise select
 | P04 | Corrupt one member silently, then corrupt both. | Return an integrity failure without trusted repair evidence. Preserve divergent bytes until authority is established. |
 | P05 | Fail the remaining source during rebuild or present it as the proposed replacement. | Pause safely or reject the invalid action. No target promotion, spurious redundancy or write admission. |
 
+## Backend compatibility
+
+Use these planned checks to evaluate [decision 009](decisions/README.md#009--keep-storage-backends-replaceable). Record each backend and its results separately.
+
+1. **Build independently.** Build the core and run `make test` without SPDK headers, libraries or runtime initialization. Build each persistent adapter with only its own storage dependencies.
+2. **Run the same block contract tests.** Exercise B01 and B02 on each backend. Check that a rejected submission issues no I/O and produces no callback. An accepted request gets exactly one deferred completion on the owner thread. Keep buffers alive until completion. Check that a short transfer or uncertain flush fences the volume. Report which failures required injection.
+3. **Reopen across backends.** On a blank disposable whole-member image, write distinct patterns to the first and last volume blocks through backend A. Wait for both writes to complete, then flush and wait for success. Drain, close and release ownership. In a fresh process, use backend B to verify the same member identity, geometry, mapping and exclusive ownership. Reopen without formatting and read back both blocks. Independently compare the entire image with the expected bytes, including the untouched 4 MiB reserve. Repeat with the backends reversed and fresh patterns.
+4. **Reject incompatible bindings.** Try a mismatched identity, a competing writer and a backend without the required flush guarantee. Each attempt must leave the image unchanged.
+
+Start with SPDK AIO and a proposed POSIX file adapter. Once the object engine exists, repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Image interoperability alone cannot establish physical power-loss behavior.
+
 ## Management and monitoring
 
 | ID | Inject or arrange | Required outcome |

@@ -67,7 +67,7 @@ See the [SPDK bdev guide](https://spdk.io/doc/bdev.html) for the AIO backend and
 
 ## Recording evidence
 
-For each run, record the LeafStor revision, Ubuntu release, CPU architecture, compiler, SPDK commit, filesystem, commands and results. The [block validation record](validation/2026-12-12-block-foundation.md) shows how to document each check separately.
+For each run, record the LeafStor revision, Ubuntu release, CPU architecture, compiler, backend and its version or commit, filesystem, commands and results. Use the [backend compatibility plan](system-verification.md#backend-compatibility) when adding an adapter. The [block validation record](validation/2026-12-12-block-foundation.md) shows how to document each check separately.
 
 | Check | What a successful run establishes | What it does not establish |
 | --- | --- | --- |

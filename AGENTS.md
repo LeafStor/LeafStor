@@ -13,6 +13,8 @@ Tell the maintainer whether to keep developing or review a PR into `main`. Name 
 ## Preserve the design contract
 
 - Read the [system map](docs/architecture.md) and the [M1 contract](docs/first-milestone.md). Keep the long-term system scope separate from the requested milestone.
+- Follow [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable). Keep SPDK and other storage libraries behind LeafStor's backend interface. Flag any change that would couple the block core, object engine, public APIs or disk format to a particular library. Propose a portable alternative before introducing such a dependency.
+- For backend changes, check that the core and simulator still build without SPDK. Report which [backend compatibility tests](docs/system-verification.md#backend-compatibility) ran and what remains unverified.
 - Distinguish member sectors, array blocks, volume LBAs and object byte offsets. The block layer owns membership. Object generations cannot select authoritative RAID members.
 - Treat metrics as observations. Changes to administrative state need authorization, expected revision, replay behavior and an audit trail.
 - Treat object keys as length-delimited bytes. A host path library can silently change a key.

@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [Architecture](../architecture.md) · [Experiments](../evaluation.md)
 
-Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. Decision 008 selects the first implementation tools. They can change with evidence. A proposal that supersedes one should preserve the original rationale, link the replacement and identify its verification cases.
+Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. Decision 008 selects the first implementation tools. Decision 009 keeps storage backends replaceable. A proposal that supersedes a decision should preserve the original rationale, link the replacement and identify its verification cases.
 
 ## 001 · Keep full keys in one ordered B+ tree per bucket
 
@@ -49,6 +49,18 @@ The first integration uses a disposable regular-file AIO bdev. A separate determ
 The alternative is a direct POSIX adapter, which would reduce the initial dependency and event-loop setup. SPDK adds build complexity, asynchronous buffer lifetimes and backend-specific durability checks. C requires explicit memory ownership, checked arithmetic and runtime diagnostics. Keep the backend interface small enough to compare implementations. Revisit this choice if the supported SPDK backend cannot establish the required flush or ownership contract, or matched measurements show that its integration cost exceeds its benefit.
 
 SPDK Blobstore, lvol and RAID do not become LeafStor's allocator or protection policy by this decision. Adopting one later must reconcile its metadata ownership and recovery guarantees with decisions 003–006. See the [development guide](../development.md) for the initial implementation and its evidence limits.
+
+## 009 · Keep storage backends replaceable
+
+**LeafStor owns the storage architecture. Storage libraries are replaceable I/O backends.** Decision 008 selects SPDK bdev as the first persistent I/O backend. The same boundary applies to any future library.
+
+The object engine uses the LeafStor volume API. LeafStor owns volume mapping, pool allocation, membership, RAID policy, the on-disk format and the [commit and recovery protocol](../recovery.md). LeafStor decides when to flush and when to acknowledge a mutation. A backend executes reads, writes and flushes and reports their outcomes through the [LeafStor backend contract](../../include/leafstor/block.h).
+
+Keep library headers, types, error codes, device handles, event loops, DMA allocation and startup or shutdown calls inside the adapter and its application setup. The block core, object engine and public headers must build without any particular storage library. The object engine must never branch on the selected backend. Keep library identifiers and private metadata out of the LeafStor disk format.
+
+Using a library's native buffers throughout the engine could save copies but would tie buffer lifetime and scheduling to that library. If measurements justify zero-copy I/O, define buffer ownership and completion in LeafStor terms so another adapter can implement them.
+
+A compatible backend must reopen the same volume without reformatting, data migration or changes to the core. Verify identity, ownership, geometry, mapping and flush guarantees before allowing writes. Refuse an unsafe binding. Switching backends cannot resolve an uncertain commit or authorize a retry. Use the [backend compatibility tests](../system-verification.md#backend-compatibility) to evaluate each implementation.
 
 ## Further reading
 

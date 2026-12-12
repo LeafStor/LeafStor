@@ -2,7 +2,7 @@
 
 [Home](README.md) · [Roadmap](ROADMAP.md) · [M1 requirements](docs/first-milestone.md) · [Development guide](docs/development.md)
 
-**2026-12-12 · M1 in progress.** LeafStor can write blocks to a disposable image through SPDK, flush them and read them back in a new process. The object engine is still planned. The next step is to initialize an object volume and reopen it safely.
+**2026-12-12 · M1 in progress.** LeafStor can write blocks to a disposable image through SPDK, flush them and read them back in a new process. The first object engine task is to initialize a volume and reopen it safely.
 
 ## First merge review
 
@@ -27,6 +27,10 @@ The C17 [block layer](docs/block-storage.md#current-implementation-boundary) map
 | SPDK v26.09 AIO | A new process read back the first and last volume blocks. A comparison of the entire 16 MiB image confirmed that only those two blocks changed. |
 
 The [validation record](docs/validation/2026-12-12-block-foundation.md) documents partial coverage of [M1-01](docs/first-milestone.md#exit-evidence). Raw device ownership and physical power-loss behavior remain unverified. No performance benchmarks have been published.
+
+## Backend portability
+
+The simulator runs without SPDK. SPDK AIO is the only persistent backend tested so far. The next proposed experiment for [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) is a POSIX file adapter with deferred completions. Run the [same block tests](docs/system-verification.md#backend-compatibility) on both adapters, then write through SPDK and read through POSIX on the same image. Repeat in reverse. This experiment is pending and leaves the first merge criteria unchanged.
 
 ## Remaining M1 work
 
