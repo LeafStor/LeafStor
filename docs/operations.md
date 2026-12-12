@@ -69,6 +69,8 @@ Check the grammar and uniqueness, reserve a new ID, write an empty leaf and add 
 
 ### PUT or replace
 
+The [M1 implementation](object-store.md#current-implementation) buffers the complete value, checks its length and reserves at most one contiguous extent. If the re-encoded leaf does not fit, PUT returns a capacity error and preserves the previous root. The general procedure below includes streaming and page splits for M2.
+
 1. Validate the bucket, key and declared size. Stream into reserved extents, calculating each checksum. Reject a byte-count mismatch. Build any extent pages bottom-up.
 2. Locate the existing entry or insertion position. Replace or insert exactly one key with the new time, tag and locator. Empty objects allocate no payload.
 3. Rebuild the candidate leaf from the sorted keys. Recompute the shared prefix before measuring space. A short new prefix can expand every prior suffix.

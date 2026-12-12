@@ -29,7 +29,7 @@ The [block prototype](development.md) serializes operations on one owner thread 
 
 This first implementation rejects unsupported geometry or barriers and fences admission after uncertain I/O. Closing with an outstanding request returns busy; the caller drains it before releasing backend resources. Close never implies flush. The file harness checks a separate fixture manifest and holds the backing inode open with an advisory lock. This establishes cooperative ownership of a disposable test image, not exclusive ownership of a raw device against the kernel or unrelated programs. A bdev name or UUID alone does not establish backing-device identity.
 
-These choices leave the [two-flush object protocol](recovery.md) unchanged. The current code does not initialize an object volume, publish a catalog or reclaim object allocations. SPDK Blobstore, lvol and RAID are outside this first adapter; using them later requires a separate mapping and recovery decision.
+The [object engine](object-store.md) uses this API for initialization, catalog publication and recovery. Its [first write after reopen](recovery.md#first-write-after-reopen) requires a flush that can stabilize writes visible from a prior binding to the same member. SPDK Blobstore, lvol and RAID remain outside this adapter.
 
 ## Worked address translation
 

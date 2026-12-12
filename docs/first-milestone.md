@@ -12,10 +12,12 @@
 | One fixed, fully allocated volume over one device, one active writer | Dynamic pool allocation, RAID and topology changes |
 | Explicit initialize, open, create bucket, PUT, GET and close through a local harness | S3 wire protocol, remote clients, management server and UI |
 | One catalog, one root leaf per bucket, zero-length and single-extent objects up to 1 MiB | Tree splits, larger or fragmented objects, range reads, HEAD, LIST and DELETE |
-| Checksums, private allocations, two flushes, alternating slots and allocation rebuild on reopen | Background reclamation, general cache eviction and concurrent readers |
+| Checksums, private allocations, two commit flushes, alternating slots and allocation rebuild on reopen | Background reclamation, general cache eviction and concurrent readers |
 | Local diagnostics for volume identity, generation, operation result and flush failures | Remote metrics, alert routing and persistent management jobs |
 
 Use the [version 1 page layout](format.md) from the start. Reject an unsupported page kind or object mode on open. Reject an oversized object, full leaf or lack of a contiguous run before publication. Never truncate a key or silently split data into an unsupported representation. M1 may conservatively retain retired allocations until reopen. Report exhaustion rather than reusing protected blocks.
+
+The [image demonstration](validation/2026-12-12-object-round-trip.md) exercises the local object path. Before the first new write after reopen, the prototype [flushes the recovered roots](recovery.md#first-write-after-reopen) once to protect against cached slot writes from the previous process.
 
 ## Demonstration trace
 

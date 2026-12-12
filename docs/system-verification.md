@@ -29,7 +29,7 @@ Use these planned checks to evaluate [decision 009](decisions/README.md#009--kee
 3. **Reopen across backends.** On a blank disposable whole-member image, write distinct patterns to the first and last volume blocks through backend A. Wait for both writes to complete, then flush and wait for success. Drain, close and release ownership. In a fresh process, use backend B to verify the same member identity, geometry, mapping and exclusive ownership. Reopen without formatting and read back both blocks. Independently compare the entire image with the expected bytes, including the untouched 4 MiB reserve. Repeat with the backends reversed and fresh patterns.
 4. **Reject incompatible bindings.** Try a mismatched identity, a competing writer and a backend without the required flush guarantee. Each attempt must leave the image unchanged.
 
-Start with SPDK AIO and a proposed POSIX file adapter. Once the object engine exists, repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Image interoperability alone cannot establish physical power-loss behavior.
+Start with SPDK AIO and a proposed POSIX file adapter. When a second persistent adapter is available, repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding. Image interoperability alone cannot establish physical power-loss behavior.
 
 ## Management and monitoring
 

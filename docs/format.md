@@ -2,7 +2,7 @@
 
 [Architecture](architecture.md) · [Operations](operations.md) · [Crash protocol](recovery.md)
 
-This is an **experimental version 1 layout** for interoperability tests. No existing volume relies on it. All integers are little-endian. Offsets and lengths are bytes unless a field ends in LBA. Use explicit field encoding, never the native layout of a language struct. Ranges below are half-open. Writers zero reserved bytes, unused space and tail padding. Readers reject unknown kinds, modes, feature bits, unsupported versions and nonzero reserved fields.
+The [object prototype](object-store.md#current-implementation) implements the M1 subset of this **experimental version 1 layout**. All integers are little-endian. Offsets and lengths are bytes unless a field ends in LBA. Use explicit field encoding, never the native layout of a language struct. Ranges below are half-open. Writers zero reserved bytes, unused space and tail padding. Readers reject unknown kinds, modes, feature bits, unsupported versions and nonzero reserved fields.
 
 This format starts at [volume LBA 0](block-storage.md#worked-address-translation). All addresses are volume-relative. Member labels, pool metadata and RAID geometry live outside it. M1 is specified to use the catalog and a root leaf with empty or direct values. M2 adds internal nodes and extent trees. Reject any kind the running implementation cannot safely read.
 

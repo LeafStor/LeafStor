@@ -1,0 +1,54 @@
+# Object PUT and GET on a block volume · 2026-12-12
+
+[Progress](../../PROGRESS.md) · [Run the tests](../development.md#object-image-test) · [M1 requirements](../first-milestone.md#exit-evidence)
+
+At revision `2069121`, a new process recovered the bucket, exact key and value using only volume blocks and the expected identity. LeafStor stores no per-object file, directory or external key index. The SPDK AIO harness used one disposable file on ext4 as the whole block member. Its separate manifest contains only the fixture binding and expected volume UUID.
+
+## Reproduction
+
+Ubuntu 24.04.5 LTS, x86-64. The builds and tests ran without root privileges. The [development guide](../development.md) covers dependencies and setting `SPDK_DIR`.
+
+| Command | Observed result |
+| --- | --- |
+| `make -B -j3 test` | GCC 13.3.0 passed 15 block, 5 format and 9 object test groups. |
+| `make -B -j3 sanitize CC=clang` | Clang 18.1.3 passed the same groups under ASan, leak detection and UBSan without diagnostics. |
+| `make spdk SPDK_DIR="$SPDK_DIR"` | GCC linked the harness against SPDK v26.09 at `0bbb7fe4dccfb31e8d446da8822360704949d1e9` with DPDK 26.03.0. |
+| `bash scripts/spdk-smoke.sh` | The original block image checks passed. |
+| `bash scripts/object-smoke.sh` | Independent processes passed initialization, creation, PUT, GET, replacement, rejection and corruption checks. |
+
+## Image round trip
+
+The [image test](../../scripts/object-smoke.sh) used a 16 MiB member. Its first 4 MiB retained the sentinel. The exported volume contained 3,072 blocks of 4 KiB each. Initialization wrote two matching generation-1 slots. Creating bucket `lab` published generation 2. The table records observed volume LBAs, which can change with allocation history.
+
+| Generation | Operation | Catalog | Leaf | Payload | Logical bytes |
+| ---: | --- | ---: | ---: | --- | ---: |
+| 3 | PUT `logs/2026/a.bin` | 24 | 20 | 16–17 | 4,097 |
+| 4 | Replace the same key | 32 | 28 | 4–6 | 8,193 |
+| 6 | PUT `large` | 20 | 16 | 36–291 | 1,048,576 |
+
+Generation 5 added an empty object with no extent. Its key contained repeated slashes, a dot segment and NUL. Those bytes remained part of the key.
+
+The first payload began at member byte offset `4,194,304 + 16 × 4,096 = 4,259,840`. Only the first byte in its second block belonged to the object. A separate Python decoder verified the slot and page CRC32C values, reconstructed the keys from the page prefix and suffixes, checked direct extents and zero padding, and compared every block outside the permitted write set. The new allocations avoided both previously protected graphs.
+
+A fresh GET process returned exactly the [specified bytes](../first-milestone.md#demonstration-trace) after each PUT to `logs/2026/a.bin`. Another GET missed the neighboring key. The final three keys also round-tripped after generation 6. The script checked that a blank-volume GET, repeated initialization, UUID mismatches, short and excess PUT bodies and failed reads left the member unchanged. After deliberate damage to the last byte of `large`, GET returned an integrity error and emitted zero payload bytes.
+
+## Deterministic recovery tests
+
+The [object tests](../../tests/test_object.c) used volatile and durable arrays with 4 KiB transfers. These are selected [failure cases](../verification.md#durability-pressure-and-replay) under the [recovery assumptions](../recovery.md#failure-model).
+
+| Cut or condition | Observed result |
+| --- | --- |
+| First PUT | The published generation stayed at 2 through both barriers. The callback saw generation 3 after the new root became visible. |
+| C01 | At each of 11 replacement writes before flush 1, recovery selected the original value. An abandoned run became reusable after reopen. |
+| C02 | Losing the new slot recovered the original. A complete new slot recovered the replacement. Tearing the slot after byte 48 left the original accessible read-only. |
+| C03 and C04 | The replacement survived after flush 2 persisted but before its callback, and survived two reopens after acknowledgment. |
+| C05 and C09 | Damaged metadata blocked publication or reopen. Invalid lengths issued no writes. A failed first flush preserved the original. A failed slot write or final flush reported an unknown outcome and stopped further requests. |
+| Warm restart | A volatile generation-4 slot survived process restart while durable media still held generation 2 in that slot. The first subsequent mutation stabilized the roots before overwriting LBA 8. A simulated loss after only that block persisted recovered generation 4. Failing the stabilization flush issued no private writes. |
+
+Tests also covered exact byte keys, bucket isolation, invalid UTF-8, capacity limits, overlapping references, slot generation conflicts, out-of-space and checksum failure before exposing data.
+
+## Limits
+
+The evidence supports a first merge review. It leaves raw device ownership, physical power loss, arbitrary reordered persistence, automatic repair, concurrent readers, tree splits and performance unverified. The simulator supplies the crash cuts. The SPDK image run demonstrates process restart and file-backed I/O. The [full M1 criteria](../first-milestone.md#exit-evidence) still require an authorized disposable block device and the remaining fault coverage.
+
+AI assisted implementation and review. The results above describe executions of this revision.
