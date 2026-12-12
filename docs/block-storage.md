@@ -1,0 +1,71 @@
+# Block storage and protection
+
+[System](architecture.md) · [M1](first-milestone.md) · [Volume format](format.md) · [System tests](system-verification.md)
+
+The block subsystem owns the mapping from a volume address to media. It can be exercised without creating a bucket. A generic OS block I/O interface supplies transport. The proposed volume, allocation and protection policies belong to LeafStor.
+
+## Volume contract
+
+| Operation | Promise to the caller |
+| --- | --- |
+| Open | Bind an exclusive writer to a verified target identity, capacity, logical block size and mapping epoch. Return a read-only handle or fail when write authority is absent. |
+| Read | Return exactly the requested consecutive blocks in order or an explicit error. Treat unexpected short reads as I/O errors. |
+| Write | Accept whole 4 KiB logical blocks inside the volume. Completion means transfer completion. Persistence requires a successful flush. |
+| Flush | Include all prior completed writes on that handle and required lower-layer mapping updates. Return success only when the active protection policy is durable. |
+| Drain and close | Stop admission, wait for outstanding I/O and release ownership. Closing cannot convert an uncertain write into a known success. |
+| Query | Expose geometry, capacity, writable state, protection state, epoch and last failure without scanning the device. |
+
+For a nonempty request, require `start < capacity` and `count ≤ capacity − start`. Reject zero-length block requests. Check byte conversion overflow, maximum transfer size and sector alignment. Split transfers when required and preserve the caller's completion and flush order. Reject unsupported geometry, unsafe cache behavior or a conflicting owner. An unverified hot-plug replacement cannot inherit a handle because its path matches.
+
+Distinguish bad input, unsupported operation, stale handle, read-only, busy, out-of-space, integrity failure, device I/O error and unknown durability. An uncertain barrier fences the writer until the affected state is reconciled. The object service must propagate uncertainty through its [two-flush protocol](recovery.md).
+
+### M1 I/O boundaries
+
+Use an exclusively owned device handle. Verify that each physical sector divides the 4 KiB engine block size, or reject the device in M1. Enforce the adapter's buffer alignment and transfer limits as well. File-based injection and raw I/O must share the same range checks and error model. At the volume boundary, distinguish a rejected request with no issued writes from a transfer that may have partially reached media.
+
+## Worked address translation
+
+For the first single-device profile reserve **4 MiB at the front of the member**, or 1,024 engine blocks, outside the object volume. M1 leaves this area untouched and verifies the expected member identity through the local harness. It does not create RAID membership metadata. Record the member identity and expected volume UUID in a local fixture manifest outside the object volume. Require both to match on reopen. The reserve leaves room to design a separate member format. Its presence alone does not make a disk convertible to RAID.
+
+Let D be usable member bytes divided by 4,096, rounded down. Require sufficient capacity for the reserve and the initial volume structures. The exported capacity is `4 × floor((D − 1024) / 4)` blocks. The adapter checks that a request fits before adding the offset. In this profile array block and volume block numbers are equal. Device block numbers below also use 4 KiB units, even on a 512-byte-sector drive.
+
+| Address in the object volume | Member placement in M1 |
+| --- | --- |
+| Superblock A, volume LBA 0 | Device block 1024 |
+| Superblock B, volume LBA 1 | Device block 1025 |
+| 16 KiB page at volume LBA 100 | Device blocks 1124–1127 |
+| Object data at volume LBA 8192 | Device block 9216, byte offset 37,748,736 |
+
+A fault-injecting **whole-member image** uses this same offset. A **volume-only fixture** starts at the volume boundary and omits the member reserve. Label the fixture type explicitly. Never guess it from a failed magic check. The [object format](format.md) describes offsets relative to the volume in both cases.
+
+## Pools and volumes after M1
+
+A pool initially assigns thick, disjoint ranges in an array. A volume map entry contains the volume start, block count, protection-group ID and array start. Resolve the greatest start at or below the requested block, verify membership in the range and add the displacement to the array start. Split an I/O crossing a range boundary. Bind all fragments to the same epoch. Flush every affected group and all required mapping metadata.
+
+Before enabling multiple volumes, define durable, checksummed member labels and mapping records independently of the object format. Record pool and group identities, member UUID and role, layout revision, usable bounds and epoch. Reject overlaps, gaps, duplicate identities, stale members and ambiguous import. Validate configuration on all required members before publishing volumes. M1 uses one implicit range and a fixed epoch for the lifetime of its handle.
+
+## First redundant profile under consideration
+
+Start with **two-way mirroring (RAID 1)** and a conservative all-members write policy. The contract below is a proposal. No assembly or rebuild algorithm is approved for deployment.
+
+| State | Read policy | Write policy |
+| --- | --- | --- |
+| Healthy | Select an in-sync member. Allow a retry on an explicit read error. | Require both members to complete each write and its covering flush. |
+| Degraded, authority known | Read the verified surviving view. Report loss of redundancy. | Read-only until protection is restored. |
+| Rebuilding | Continue reads from the verified source. Never serve unverified target ranges. | Keep foreground writes fenced for the first rebuild design. |
+| Ambiguous or offline | Refuse data access until authority can be established. | Reject all writes. |
+
+A returned member is stale until proven current. After a split write or uncertain flush, independently selecting the highest object generation found on either member is unsafe. A write to one copy may have completed before its peer failed. Recovery must identify a consistent volume view under an explicit, crash-tested membership protocol. If it cannot, stop and preserve both copies. A single readable member after an unclean restart is insufficient proof of authority.
+
+### Replacement and scrub
+
+1. Validate the source view, expected epoch, destination identity and usable capacity. Persist the approved replacement intent and fence foreground writes. Reject the source as a destination.
+2. Copy bounded ranges from the authoritative source, then flush and verify each range before advancing a durable checkpoint. Bind checkpoints to source, destination, epoch and job identity. Resume from the last verified point only if all still match.
+3. On interruption, keep the target out of the read set. A second failure or source checksum error pauses the job. A job progress counter cannot prove data correctness.
+4. Verify the complete destination, publish the new membership durably and revalidate both copies before enabling writes. A scrub compares copies. If copies diverge without independent integrity evidence, preserve both copies and investigate before attempting repair.
+
+Block replicas alone cannot identify a silently corrupted copy. The object layer verifies its own payload checksums. A later repair interface must carry independently verified evidence down to the block layer. Parity RAID needs a separate stripe consistency and interrupted-write protocol. The [Linux RAID write-hole discussion](https://docs.kernel.org/driver-api/md/raid5-cache.html) illustrates the failure class. The [Linux cache-control documentation](https://docs.kernel.org/block/writeback_cache_control.html) explains the underlying barriers.
+
+### Decisions still required before RAID writes
+
+Specify the member label format, who can fence a writer, the durable membership transition, the import rule after partial slot persistence and the handling of mismatched but individually valid replicas. Prove the rules with [P01–P05](system-verification.md). A credible first milestone does not depend on solving these later questions.
