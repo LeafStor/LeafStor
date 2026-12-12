@@ -8,7 +8,7 @@ I want to build the block layer, manage disks and volumes, protect data with RAI
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
 
-The C17 block prototype uses SPDK bdev for I/O. LeafStor defines the volume boundaries, object format and publication protocol. See [project progress](PROGRESS.md) for test results and next steps, or follow the [development guide](docs/development.md) to run the tests on Ubuntu.
+The C17 block prototype uses SPDK bdev for I/O. LeafStor defines the volume boundaries, object format and publication protocol. See [project progress](PROGRESS.md) for test results and the [first merge checklist](PROGRESS.md#first-merge-review). Follow the [development guide](docs/development.md) to run the tests on Ubuntu.
 
 ## Why I started this
 

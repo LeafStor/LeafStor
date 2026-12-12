@@ -4,6 +4,16 @@
 
 **2026-12-12 · M1 in progress.** LeafStor can write blocks to a disposable image through SPDK, flush them and read them back in a new process. The object engine is still planned. The next step is to initialize an object volume and reopen it safely.
 
+## First merge review
+
+**Keep developing on `spdk-block-foundation`.** The [current results](docs/validation/2026-12-12-block-foundation.md) cover block I/O only. Recommend a PR into `main` when all three checks below pass.
+
+- [ ] **Write the first object.** PUT the [4,097-byte fixture](docs/first-milestone.md#demonstration-trace) into bucket `lab` under key `logs/2026/a.bin`. Verify that success follows both flushes and publication of the new root.
+- [ ] **Read it back after restart.** Reopen the same volume in a fresh process. GET the object and compare its length, checksum and every byte against the independent fixture.
+- [ ] **Pass the key recovery tests.** Interrupt the 8,193-byte replacement around both flushes and the slot write. Include a torn slot and flush errors. Verify the allowed version at each interruption, with no mixed bytes or premature success. See [C01–C04 and the flush error in C09](docs/verification.md#durability-pressure-and-replay).
+
+Link each checked item to a validation record with the tested revision, backend, commands and results. Reopen a check if it regresses. A disposable image can support this review. [Full M1 acceptance](docs/first-milestone.md#exit-evidence) also requires an authorized disposable block device.
+
 ## What works
 
 The C17 [block layer](docs/block-storage.md#current-implementation-boundary) maps 4 KiB volume blocks onto one member and leaves its first 4 MiB untouched. One writer submits one request at a time. The volume rejects invalid ranges before issuing I/O and stops accepting requests after an uncertain transfer or flush.

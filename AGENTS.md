@@ -4,6 +4,12 @@ Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md
 
 By default, use a short branch name without a prefix, such as `spdk-block-foundation`.
 
+## First merge into main
+
+Until the first merge, keep M1 work on `spdk-block-foundation`. Read the [first merge checklist](PROGRESS.md#first-merge-review) at the start of each session. Before handoff, compare the latest object test results with the checklist and update it when the evidence changes.
+
+Tell the maintainer whether to keep developing or review a PR into `main`. Name any missing or failing checks. When the first object survives a restart byte for byte and the key fault tests pass, recommend a merge review and link the results. Leave the decision to the maintainer. Passing the checklist alone does not authorize opening a PR, merging or deleting the branch.
+
 ## Preserve the design contract
 
 - Read the [system map](docs/architecture.md) and the [M1 contract](docs/first-milestone.md). Keep the long-term system scope separate from the requested milestone.
