@@ -2,7 +2,7 @@
 
 ## Current status
 
-LeafStor is a design repository. There are no supported binaries, storage volumes or release branches. No document authorizes running an experiment on a device containing valuable data.
+LeafStor is an [experimental storage prototype](PROGRESS.md). There are no supported binaries, storage volumes or release branches. No document authorizes running an experiment on a device containing valuable data.
 
 The first milestone pairs a disposable fault-injection image with a dedicated, explicitly authorized disposable test device. The device adapter must refuse ambiguous device identity, conflicting ownership, mounted or otherwise in-use targets and unsupported persistence guarantees. Formatting must be separate from opening an existing volume. CRC32C detects accidental damage. It cannot establish the authenticity of untrusted media.
 

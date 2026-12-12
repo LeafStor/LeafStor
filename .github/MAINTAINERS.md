@@ -6,7 +6,7 @@ These are recommended host settings. Committing Markdown or issue templates cann
 
 ## When opening a public repository
 
-- Confirm the default branch is `main`. Open the README, Traditional Chinese link, issue chooser and pull request template in GitHub's preview.
+- Confirm the default branch is `main`. Check the README, [project progress](../PROGRESS.md), issue chooser and pull request template in GitHub's preview.
 - Give contributors fork-and-PR access by default. Grant write access only after deliberate review. Use a [branch rule or ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) to require pull requests and block force pushes and branch deletion.
 - For a solo maintainer, requiring a second person's approval for every change can block the maintainer's own PRs. Start with PRs and manual review. When independent maintainers are available, require an approval and dismiss stale approvals after new commits. Require status checks only after the checks exist.
 - Enable [private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) where available. Confirm the private route from a contributor's perspective. Keep the no-details fallback in place.

@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [First milestone](first-milestone.md) · [Block storage](block-storage.md) · [Object store](object-store.md) · [Operations console](management.md)
 
-Build an integrated storage system from the physical devices up. LeafStor will own device I/O, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
+Build an integrated storage system from the physical devices up. LeafStor will own the device binding and I/O contract, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The initial implementation uses SPDK bdev for I/O transport. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
 
-This document describes the target. Only the [M1 contract](first-milestone.md) defines the initial deliverable. Nothing here has been implemented. Boxes describe responsibilities. They can share one process, one repository and one release.
+This document describes the target. The [M1 contract](first-milestone.md) defines the initial deliverable. See [project progress](../PROGRESS.md) for what works today. Boxes describe responsibilities. They can share one process, one repository and one release.
 
 ## System map
 
@@ -46,11 +46,19 @@ Solid arrows show calls and data exchange. Dotted arrows publish observations. A
 
 The block service is a component in its own right. It must pass read, write, boundary and crash tests without the object store. Its first consumer is the object store. Exporting volumes over a network would require a separate protocol and ownership decision. An object-owned volume cannot be simultaneously exposed for unrelated writable block access.
 
+### Replaceable I/O backends
+
+The object engine addresses a LeafStor volume in 4 KiB blocks. The block core translates each request to member byte offsets and lengths. An adapter implements [`struct ls_backend`](../include/leafstor/block.h) and translates the result into a LeafStor completion. Only the adapter and its application setup need to know which library performs the I/O.
+
+The C17 prototype on Ubuntu runs the same volume logic with a deterministic simulator and an SPDK bdev adapter for disposable files. [Decision 008](decisions/README.md#008--use-c-and-spdk-bdev-for-the-first-data-path) explains the initial SPDK choice. [Decision 009](decisions/README.md#009--keep-storage-backends-replaceable) defines what must stay independent of that choice.
+
 ## Keep the two allocators separate
 
 The **pool** grants a volume an address range. The **object allocator** manages free blocks inside that volume. When an object is deleted, the space becomes reusable inside the volume only after its old readers and protected roots expire. The pool still owns the same physical reservation. A future thin-provisioned pool would need explicit discard, crash ordering and overcommit policies.
 
 M1 collapses pool and protection to a fixed mapping of one volume onto one member. A structure can be implicit at this stage. Its ownership must still be unambiguous. See the [worked address translation](block-storage.md#worked-address-translation).
+
+[Decision 010](decisions/010-object-space.md) keeps fine-grained fragmentation inside the object volume. A namespace locator resolves to volume runs, directly or through an object-specific extent tree. Allocation groups index free space without adding a translation to GET. Retain the [existing volume range map](block-storage.md#coarse-volume-placement) for any later backing migration. Live object compaction and pool relocation are separate transactions with different owners.
 
 ## Publication, configuration and service availability
 
@@ -71,4 +79,4 @@ The object data path may continue during a UI or monitoring outage while its own
 - The initial deployment target is one host. A future multi-node design needs fencing, membership, a failure-domain model and a separate distributed commit protocol. RAID alone provides no node failover.
 - The first proposed redundant layout is a two-device mirror. Parity layouts require a separate write-hole recovery design and fault campaign.
 - The management API is authoritative for live state and jobs. Prometheus is proposed for metrics and alert evaluation. The Web console presents both sources with freshness information.
-- The implementation language, transport, user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.
+- C17, Ubuntu Linux and SPDK bdev are selected for the first data path. Network transports, the user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.

@@ -1,6 +1,6 @@
 # LeafStor
 
-[繁體中文](README.zh-TW.md) · [繁中設計導讀](docs/design.zh-TW.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
+[Progress](PROGRESS.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
 
 **An open-source storage system, from block I/O to the operator's console.**
 
@@ -8,7 +8,9 @@ I want to build the block layer, manage disks and volumes, protect data with RAI
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
 
-> **Design stage.** The repository contains specifications and acceptance criteria. No storage service, RAID implementation, monitoring endpoint or Web console ships yet. There are no published benchmark results.
+The C17 prototype stores keys, metadata and payloads directly in a LeafStor block volume. A new process can reopen the volume and GET the original bytes. The [Ubuntu image test](docs/development.md#object-image-test) uses SPDK AIO to supply a disposable block member. The object engine uses no per-object files or host directory index. Raw-device acceptance is pending.
+
+See [project progress](PROGRESS.md) for the [first merge checklist](PROGRESS.md#first-merge-review) and [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) for the replaceable I/O backend contract.
 
 ## Why I started this
 
@@ -63,6 +65,7 @@ The object design uses **16 KiB metadata pages**, **4 KiB logical blocks** and c
 | How a volume maps to disks and survives a replacement | [Block storage and RAID proposal](docs/block-storage.md) |
 | How operators check health and manage a rebuild | [Management, monitoring and Web UI](docs/management.md) |
 | How a key resolves to a volume LBA | [Object store](docs/object-store.md) |
+| How to use fragmented space and still leave room for DELETE | [Space allocation decision](docs/decisions/010-object-space.md) and [cost model](docs/space-model.md) |
 | Exactly where the path string lives | [Page layout and a byte-level example](docs/format.md) |
 | Prefix scans, pagination and overwrites | [Operations and examples](docs/operations.md) |
 | When old blocks are safe to reuse after a crash | [Commit, recovery and reclamation](docs/recovery.md) |
@@ -72,7 +75,7 @@ The object design uses **16 KiB metadata pages**, **4 KiB logical blocks** and c
 
 ## Help test the idea
 
-A useful first contribution is a small example that breaks a design rule. Try a prefix boundary, a failed mirror flush or a drive replacement after a stale inventory check. [Open a focused issue or pull request](CONTRIBUTING.md) in English or Traditional Chinese. Please keep confidential material and real device images out of the repository.
+A useful first contribution is a small example that breaks a design rule. Try a prefix boundary, a failed mirror flush or a drive replacement after a stale inventory check. [Open a focused issue or pull request](CONTRIBUTING.md). Please keep confidential material and real device images out of the repository.
 
 The project is maintained through review. Spam, harassment, unreviewed bulk changes and attempts to bypass review may be closed or restricted. See the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md).
 

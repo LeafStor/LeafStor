@@ -6,6 +6,8 @@ These experiments evaluate the single-device object path after M1. The estimates
 
 All numbers below are arithmetic examples or proposed test settings. There are **no benchmark results**. The design is worth keeping only if measurements justify its complexity.
 
+The [fragmentation model](space-model.md) extends this baseline through 1 PiB. It compares object trees, global mapping and short inline lists. Use the [workload matrix](space-validation.md#workload-matrix) and [allocation measurements](management.md#object-space-observations) to separate encoding costs from placement and reclamation.
+
 ## What has to stay in RAM?
 
 The catalog, active root handles, writer reservations and the allocation bitmap have explicit budgets. Keep the top levels of busy buckets warm within a fixed quota. Load lower metadata pages on demand. Do not pin every bucket's entire tree.

@@ -4,6 +4,14 @@
 
 **Decision under test.** One ordered index per bucket can serve point reads and prefix scans while a separate allocator places data on a block device. We will compare it with both per-object files and the same engine hosted in a single preallocated file.
 
+## Current implementation
+
+The [C API](../include/leafstor/object.h) supports explicit initialize, open, create bucket, PUT and exact GET. The engine addresses [volume blocks](block-storage.md) exclusively. A catalog entry selects the bucket's single 16 KiB root leaf. A binary search finds the exact key by comparing its reconstructed bytes. An empty object has no payload blocks. A nonempty object has one contiguous extent of up to 1 MiB.
+
+PUT stages a bounded value and builds a new leaf and catalog in private blocks. It publishes the alternate slot through the [commit protocol](recovery.md). GET reads the entire extent into a private buffer, verifies CRC32C and padding, then copies only the logical bytes to the caller. An integrity failure exposes no partial value. A damaged live leaf also prevents further commits on that handle.
+
+The [image test](development.md#object-image-test) starts a new process per command. Its manifest supplies identities only. All lookup and allocation state comes from the volume. See the [observed block placements](validation/2026-12-12-object-round-trip.md#image-round-trip).
+
 ## Contract across M1 and M2
 
 The object store consumes one exclusively assigned [logical volume](block-storage.md). It uses 4,096-byte units from the start of that volume. Only the block subsystem translates addresses to member sectors. A single local process serializes writers. M1 can serialize all requests. M2 allows concurrent readers.
@@ -59,6 +67,8 @@ The catalog fits in one metadata page for now. A binary search over a small, sor
 The object name is stored in the namespace tree even when a hash is used in a cache. This preserves prefix order and keeps recovery independent of DRAM.
 
 A 16 KiB metadata page occupies four consecutive engine blocks. A data extent holds at most 1 MiB of logical bytes. That cap bounds checksum verification overhead on a small range read. It also makes the cost of a tiny random read into a large object an explicit benchmark question.
+
+For [M2 placement](space-allocation.md), the number of validated runs selects the version 1 locator. Zero uses empty mode, one uses direct mode, and two or more use an extent tree. A fragmented small object can therefore need a tree. The [inline list experiment](format.md#inline-list-experiment) would change leaf density and requires a future version. Allocation group IDs, placement hints and reverse owner hints never become part of a key or a caller's address.
 
 ## What the design gives up
 

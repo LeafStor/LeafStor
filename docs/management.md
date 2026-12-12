@@ -78,6 +78,26 @@ Use inventory-bounded volume, pool or group identifiers only where needed, with 
 - **Warn** on reduced redundancy, low free space, a stalled active rebuild or an aging observation. Separate a stalled rebuild from one deliberately paused.
 - **Treat missing telemetry as unknown.** Show the last observation age, scrape status and outage duration. A missing time series never means zero errors. Thresholds and hold times require measured workload baselines.
 
+### Object space observations
+
+Start with bounded local counters. Publish a consistent snapshot with generation, capture time and last completed trace time. Partition exported volume bytes once, in order, into fixed anchors, reachable through the current root, reachable only through older slots or pins, staged or quarantined, retained pending validation, withheld for reserves, and ordinary free. Count a shared block in its first applicable class. Distinguish payload and metadata. Transfer a spent reserve to staging and then to its published owner. Sum the classes back to exported bytes. Pool-free bytes are separate.
+
+Measure [allocation and reclamation](space-allocation.md) using the following proposed observations. Use fixed bins and bounded labels. A scrape never triggers a trace.
+
+| Signal | Units and interpretation |
+| --- | --- |
+| Available, protected and reserved | Bytes per class. Split free data from free metadata. Report available aligned page count and emergency and compaction targets versus holdings. |
+| Reclaimable and reclaimed | Newly unreachable bytes verified by a completed trace before reserve refill, then bytes actually returned to ordinary use. Report the last pass and cumulative totals. Untraced retirements are pending, with no guaranteed yield. |
+| Free run shape | Largest eligible data run in bytes and current counts of maximal runs in power-of-two block bins. Join group edges for a volume-wide snapshot. Exclude grants and protected blocks. |
+| Fragmentation | Report `1 − largest_run / eligible_data_bytes`, undefined when empty. Also report `Σ floor(run_blocks / k)` for disjoint target runs at `k = 1, 4, 256`. Count aligned metadata pages separately. |
+| Extent count | Total descriptors divided by nonempty current objects, plus a distribution by bounded size class. Count empty objects separately. |
+| Allocation latency | Histogram in seconds by request class and outcome. Include retries and time waiting for reclamation. Count groups and bitmap words inspected, fallbacks and failed reservations by reason. |
+| Reclamation and compaction | Trace time, scan bytes, pending pin age, moved bytes/s, background IOPS, target runs gained after tracing and bytes written for data, metadata and slots. |
+| Write amplification | Move-related volume bytes written per logical byte relocated, and all volume writes per committed user payload byte over the same interval. Report absolute bytes for zero denominators. Use [segment cleaning cost](space-model.md#reclamation-cleaning-and-restart) only for a segment cleaner. |
+| Metadata cache | Hits divided by hits plus misses, by page type and operation. Count coalesced waiters separately. Report bytes resident, pinned and in staging. |
+
+Flag depleted aligned reserves, rising fragmentation with failed requests and stalled reclamation separately. Treat stale or missing measurements as unknown. Changing watermarks, placement or maintenance budgets requires an authorized, revision-checked, replay-safe and audited configuration operation.
+
 ## Web console priorities
 
 1. **Overview.** Show data availability, redundancy, capacity and observation age separately. Link a degraded volume to the affected group and devices.

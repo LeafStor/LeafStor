@@ -2,7 +2,7 @@
 
 [Home](../../README.md) · [Architecture](../architecture.md) · [Experiments](../evaluation.md)
 
-Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. They can change with evidence. A proposal that supersedes one should preserve the original rationale, link the replacement and identify its verification cases.
+Decisions 001–004 cover the object subsystem through M2. Decisions 005–007 define system boundaries and record later proposals. Decision 008 selects the first implementation tools. Decision 009 keeps storage backends replaceable. [Decision 010](010-object-space.md) sets the direction for fragmentation and space management after M1. A proposal that supersedes a decision should preserve the original rationale, link the replacement and identify its verification cases.
 
 ## 001 · Keep full keys in one ordered B+ tree per bucket
 
@@ -37,6 +37,34 @@ Start the protection experiment with two complete replicas, require both members
 ## 007 · Separate observed health from write authority
 
 Use one management API for CLI and Web actions. Persist job intent before side effects and reconcile against the block service after restart. Expose metrics through bounded snapshots. A delayed dashboard or a lost scrape has no authority to resume writes, mark a member healthy or change a job result. The extra control state requires its own bootstrap and recovery plan. See [management and monitoring](../management.md).
+
+## 008 · Use C and SPDK bdev for the first data path
+
+Use C17 on Ubuntu Linux and build the first device adapter on [SPDK bdev](https://spdk.io/doc/bdev_pg.html). The maintainer's familiarity with C makes ownership and error paths directly reviewable. SPDK supplies existing block I/O backends and asynchronous completion machinery. Pin SPDK v26.09 at commit `0bbb7fe4dccfb31e8d446da8822360704949d1e9`; review the adapter against those headers when changing the dependency.
+
+Keep LeafStor's volume boundary, 4 MiB member reserve, object format, allocation and two-flush publication contract. Start with one owner thread, one I/O channel and one outstanding volume request. A successful submission only accepts work; a write completion only completes transfer. The writer must wait for the successful flush callback at each durability barrier. [SPDK event callbacks](https://spdk.io/doc/event.html) must not synchronously wait for their own I/O. An uncertain completion fences the volume.
+
+The first integration uses a disposable regular-file AIO bdev. A separate deterministic backend controls volatile and durable bytes while sharing the volume's validation and mapping code. SPDK Malloc bdev is volatile and cannot demonstrate restart durability. The fault tests and file harness address a subset of [M1-01](../first-milestone.md#exit-evidence) and the single-device parts of [B01–B02](../system-verification.md); they do not satisfy the object or hardware gates.
+
+The alternative is a direct POSIX adapter, which would reduce the initial dependency and event-loop setup. SPDK adds build complexity, asynchronous buffer lifetimes and backend-specific durability checks. C requires explicit memory ownership, checked arithmetic and runtime diagnostics. Keep the backend interface small enough to compare implementations. Revisit this choice if the supported SPDK backend cannot establish the required flush or ownership contract, or matched measurements show that its integration cost exceeds its benefit.
+
+SPDK Blobstore, lvol and RAID do not become LeafStor's allocator or protection policy by this decision. Adopting one later must reconcile its metadata ownership and recovery guarantees with decisions 003–006. See the [development guide](../development.md) for the initial implementation and its evidence limits.
+
+## 009 · Keep storage backends replaceable
+
+**LeafStor owns the storage architecture. Storage libraries are replaceable I/O backends.** Decision 008 selects SPDK bdev as the first persistent I/O backend. The same boundary applies to any future library.
+
+The object engine uses the LeafStor volume API. LeafStor owns volume mapping, pool allocation, membership, RAID policy, the on-disk format and the [commit and recovery protocol](../recovery.md). LeafStor decides when to flush and when to acknowledge a mutation. A backend executes reads, writes and flushes and reports their outcomes through the [LeafStor backend contract](../../include/leafstor/block.h).
+
+Keep library headers, types, error codes, device handles, event loops, DMA allocation and startup or shutdown calls inside the adapter and its application setup. The block core, object engine and public headers must build without any particular storage library. The object engine must never branch on the selected backend. Keep library identifiers and private metadata out of the LeafStor disk format.
+
+Using a library's native buffers throughout the engine could save copies but would tie buffer lifetime and scheduling to that library. If measurements justify zero-copy I/O, define buffer ownership and completion in LeafStor terms so another adapter can implement them.
+
+A compatible backend must reopen the same volume without reformatting, data migration or changes to the core. Verify identity, ownership, geometry, mapping and flush guarantees before allowing writes. Refuse an unsafe binding. Switching backends cannot resolve an uncertain commit or authorize a retry. Use the [backend compatibility tests](../system-verification.md#backend-compatibility) to evaluate each implementation.
+
+## 010 · Allocate by object and protect metadata space
+
+The [architecture review](010-object-space.md) compares object-owned extents, a global virtual address map and a staged hybrid. Keep the version 1 mapping for M2. Add [grouped allocation and aligned reserves](../space-allocation.md) before depending on DELETE for progress. [Reclaim unreachable runs](../space-reclamation.md) before considering relocation. Inline descriptors require a separate format decision and [measured benefit](../space-validation.md#decision-gates). This refines 002 and 004. M1 stays unchanged.
 
 ## Further reading
 

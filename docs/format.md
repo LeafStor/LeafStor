@@ -2,7 +2,7 @@
 
 [Architecture](architecture.md) · [Operations](operations.md) · [Crash protocol](recovery.md)
 
-This is an **experimental version 1 layout** for interoperability tests. No existing volume relies on it. All integers are little-endian. Offsets and lengths are bytes unless a field ends in LBA. Use explicit field encoding, never the native layout of a language struct. Ranges below are half-open. Writers zero reserved bytes, unused space and tail padding. Readers reject unknown kinds, modes, feature bits, unsupported versions and nonzero reserved fields.
+The [object prototype](object-store.md#current-implementation) implements the M1 subset of this **experimental version 1 layout**. All integers are little-endian. Offsets and lengths are bytes unless a field ends in LBA. Use explicit field encoding, never the native layout of a language struct. Ranges below are half-open. Writers zero reserved bytes, unused space and tail padding. Readers reject unknown kinds, modes, feature bits, unsupported versions and nonzero reserved fields.
 
 This format starts at [volume LBA 0](block-storage.md#worked-address-translation). All addresses are volume-relative. Member labels, pool metadata and RAID geometry live outside it. M1 is specified to use the catalog and a root leaf with empty or direct values. M2 adds internal nodes and extent trees. Reject any kind the running implementation cannot safely read.
 
@@ -119,3 +119,32 @@ A data extent covers a nonempty run of up to 1,048,576 logical bytes in consecut
 - Build the tree bottom-up from a PUT stream. Within an object, runs cover exactly `[0, size)` in order without overlap, gaps or repeated physical blocks. Payload blocks never overlap metadata.
 
 The first format has no persistent free-space tree, sibling links or per-key version chain. The [recovery protocol](recovery.md) explains which roots protect each allocation. A format change needs an explicit compatibility decision before a writer can use it.
+
+### Worked fragmented lookup
+
+Use the [range example](operations.md#range-get-across-a-boundary). A version 1 mode-2 cell can name an extent leaf at volume LBA 100. In this independent example the leaf occupies LBAs 100–103 and its first free byte is 192.
+
+| Page bytes | Logical start | Data LBA | Logical bytes | Covered volume LBAs |
+| --- | ---: | ---: | ---: | --- |
+| [128, 160) | 0 | 8192 | 1,048,576 | [8192, 8448) |
+| [160, 192) | 1,048,576 | 32768 | 12,288 | [32768, 32771) |
+
+Choose the greatest start no larger than the requested byte offset. Check containment by subtraction. For byte 1,049,600 the displacement is 1,024 bytes in the second run. Add the quotient by 4,096 to the volume LBA and keep the remainder as a byte offset. This gives volume LBA 32768, byte 1024. With the [single-member mapping](block-storage.md#worked-address-translation), array block 32768 maps to member block 33792, byte offset 138,413,056 from the member start, or sector 270338 on a 512-byte-sector device. The engine verifies the full 12 KiB extent before returning that byte. Advance by logical order for a range crossing runs. Check sums, end bounds and byte conversions before I/O.
+
+## Inline list experiment
+
+**Outside version 1.** [Decision 010](decisions/010-object-space.md) keeps modes 0, 1 and 2 unchanged. Version 1 readers must reject mode 3, a nonzero reserved count or trailing descriptor bytes. M1 also rejects mode 2. The following candidate lets a benchmark compare the same placements without silently changing an existing image.
+
+Use a separate experimental volume with a distinct incompatible version in **both** anchors and every page header. Refuse mixed versions before writable admission. Assign no production feature bit or version in this decision. A future adoption requires a separate format decision, explicit offline copy into a new volume, full verification and rollback to the untouched source. Never upgrade a single slot in place.
+
+| Candidate field | Encoding in a namespace leaf cell |
+| --- | --- |
+| Byte 2 | Mode 3 for an inline list. Mode 2 remains valid for a tree of two or more runs. |
+| Bytes [3, 8) | One unsigned count `n` in [2, 4], then four zero bytes. Keep this area zero in other modes. |
+| Bytes [40, 56) | First descriptor in the existing position, little-endian u64 volume LBA, u32 logical bytes and u32 CRC32C. |
+| Bytes [56, 64) | Zero. |
+| Bytes from 64 | Exact suffix of `s` bytes, then `n − 1` consecutive 16-byte descriptors in logical order, using the same encoding. No alignment gap. |
+
+Require slot length `64 + s + 16 × (n − 1)` before reading descriptors. Decode unaligned integers explicitly. With five suffix bytes and two runs, the second descriptor occupies cell bytes [69, 85). The slot length is 85. Reconstruct keys only from prefix and suffix. Logical starts are checked prefix sums of run lengths. Require exact coverage of the object size, all ordinary extent bounds, non-overlap, padding and checksums. A GET scans at most four entries. HEAD and LIST need no payload lookup.
+
+Compare inline thresholds two through four. Try the inline encoding after recomputing the page prefix, then price a tree fallback if inline would split a leaf. Rebuild the selected representation privately on replacement. Publish its path and catalog together. Protect the old representation through the [same reclamation rules](space-reclamation.md). Measure split frequency, LIST density, cache misses and total bytes using the [density model](space-model.md#namespace-density-and-cache-pressure) and [S04](space-validation.md#failure-campaign).

@@ -35,7 +35,7 @@ sequenceDiagram
     W-->>W: Acknowledge mutation
 ```
 
-1. Serialize writers. Select the inactive slot, normally the lower generation. With identical slots at format time, choose B first. Never wrap the 64-bit generation.
+1. Serialize writers. Before the [first write after reopen](#first-write-after-reopen), stabilize the recovered roots. Select the inactive slot, normally the lower generation. With identical slots at format time, choose B first. Never wrap the 64-bit generation.
 2. Reserve blocks unreachable from **both** current slots, all active reader views and all staging writes. Write new payload, extent pages, replacement namespace path and catalog. Only immutable pages may be shared across generations. Wait for every transfer to finish.
 3. Complete flush 1. Only then issue the new slot write with its generation, catalog LBA and checksum. Complete flush 2.
 4. Under the publication lock, change the current in-memory root and retire the overwritten slot's protection. Readers already holding a generation pin continue using their old immutable view. Acknowledge only after publishing the new root.
@@ -49,9 +49,17 @@ No persistent free-space bitmap participates in this commit. This trades startup
 2. If neither slot validates, refuse mount. With one checksum-invalid or torn slot, recover the surviving candidate under the stated power-loss assumptions and report degraded redundancy. Only after validating the complete reachable metadata graph in steps 3 and 4, re-establish the second slot by copying the validated survivor and flushing before accepting writes. This repair requires verified write authority and explicit recovery authorization. An unexplained loss of a previously durable slot requires operator investigation before any repair.
 3. Choose the highest valid generation as current. Validate **every surviving** catalog and its reachable metadata, including the older valid slot when present. If a checksum-valid slot points to corrupt or inconsistent metadata, stop writable recovery. Never silently downgrade to an older apparently healthy generation. A read-only salvage path would require explicit operator consent.
 4. Walk catalogs, namespace and extent pages. Validate bounds, sorted keys, checksums, tree levels, separators, parent-child ranges and exact extent coverage. Rebuild the allocation bitmap from the union of all surviving graphs and reserved volume blocks. Shared immutable subtrees are legal across generations. Reject cycles, duplicate ownership in one generation or conflicting interpretations of any block.
-5. Complete any authorized slot repair from step 2 before writable admission. If a required repair remains pending, retain read-only status. Recreate a cold cache and select the validated current root. Data checksums are verified on read or by a full scrub. Startup metadata validation alone makes no claim about unread payloads. Unreachable writes from abandoned attempts can now be reused.
+5. Complete any authorized slot repair from step 2 before writable admission. If a required repair remains pending, retain read-only status. Recreate a cold cache and select the validated current root. Verify data checksums on read or by a full scrub. Before reusing unreachable blocks, establish the durability of the recovered roots as described below.
 
 A valid older slot plus one damaged slot cannot by itself distinguish an interrupted publication from later media corruption. The operational context matters. For an unknown incident, preserve the original image and use read-only inspection.
+
+### First write after reopen
+
+A process restart can leave device caches intact. After a failed second flush, a new process might read generations 3 and 4 while stable media still holds 3 and 2. Rebuilding the bitmap from 3 and 4 alone could make generation 2's leaf available for reuse. If that leaf is overwritten and the cached generation-4 slot is lost, the next recovery encounters a damaged generation-2 graph.
+
+The prototype therefore validates both graphs and requires one additional successful volume flush before the first new write after OPEN. The backend must stabilize the visible contents of the same target across bindings. A failed barrier stops the writer before any private block changes. This extra I/O occurs once per reopened writer, before the usual two-flush commit. OPEN and GET remain write-free. The [C11 test](verification.md#durability-pressure-and-replay) models this case.
+
+M1 serializes requests and keeps retired allocations reserved until reopen. Reuse requires that neither surviving slot nor an outstanding reader or staging operation can reach the run. The prototype exposes a single surviving slot read-only and performs no automatic repair.
 
 ## A reader that outlives two commits
 
@@ -66,4 +74,10 @@ A valid older slot plus one damaged slot cannot by itself distinguish an interru
 
 Cache entries use volume ID, pinned generation and page LBA. They hold immutable copies. Drop all cache state on reopen, never admit private pages into the committed cache and invalidate old handles before reuse. The pin covers all outstanding I/O for a view. A cache hit alone cannot keep a view valid.
 
-If a mutation cannot reserve its complete new path and payload, return out-of-space without changing the published state. A full volume can prevent even DELETE from committing. Leave configurable headroom for metadata-only mutations and test exhaustion of that reserve. Never free the old value early to force an overwrite through.
+If a mutation cannot reserve its complete new path and payload, report the missing resource without changing the published state. Under [M2 admission](space-allocation.md#reserves-and-admission) ordinary writes cannot consume the aligned DELETE reserve. Never free the old value early to force an overwrite through.
+
+## Maintenance boundaries after M1
+
+The [reclamation design](space-reclamation.md) defines an optional pressure-driven root advance. It retires the older slot by publishing the same immutable catalog at the next generation through both barriers. A later trace must still include every pin. The maintenance result is separate from the earlier DELETE. Both slots may now depend on one catalog. Its corruption must stop writable recovery.
+
+Compaction publishes new locations through the same private graph and slot protocol as a PUT. It preserves object identity and bytes. Owner hints, summaries and retired lists are expendable. After restart, reconstruct allocation and restore reserve eligibility from validated roots before ordinary writes. Exercise these paths with [S05–S10](space-validation.md#failure-campaign).

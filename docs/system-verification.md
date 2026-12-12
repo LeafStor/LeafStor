@@ -4,6 +4,8 @@
 
 These cases are proposed tests. Each needs an independent oracle, a reproducible initial state and a failure trace. Keep M1 focused on the single-device tests. Run the later cases when the corresponding interfaces exist.
 
+The current [block tests and SPDK image harness](development.md) exercise selected single-device behaviors from B01 and B02. Report the individual checks and backend actually run; their existence does not mark either whole system case or M1 as complete.
+
 ## Volume and protection
 
 | ID | Inject or arrange | Required outcome |
@@ -12,11 +14,23 @@ These cases are proposed tests. Each needs an independent oracle, a reproducible
 | B02 | Reuse a device path for a different identity, simulate a short transfer and fail flush independently. | No access using stale identity. No partial request becomes successful. Uncertain persistence fences writes. |
 | B03 | Attach two ranges to a volume and write across the join. Attempt an overlapping pool allocation and a stale-handle write. | Correct fragment placement and flush coverage. Reject overlap and stale epoch before mutation. |
 | B04 | Reclaim a deleted object and separately inspect pool accounting. | Free bytes change within the volume after reader-safe reuse. Thick pool reservation is unchanged. |
+| B05 | In a future [offline range move](block-storage.md#coarse-volume-placement), cut during copy, destination flush, map publication and old-range retirement. Retry with an old handle. | Import the verified old or new mapping or fence. Reject stale writes, preserve both destinations while uncertain and keep every object locator unchanged. |
 | P01 | A mirror member fails each write or flush in turn, including during slot publication. | Success requires all required durable copies. Uncertain commits stay fenced. Never select a replica by its object generation alone. |
 | P02 | Remove one member from a healthy mirror, then reattach an old member with a higher local counter. | Allow reads only when authority is known and keep writes fenced. Otherwise refuse import. A stale member receives no reads. |
 | P03 | Interrupt rebuild after a data write, after verification and before publishing membership. | Resume only from a validated checkpoint with matching identities and epoch. Ignore unverified ranges. |
 | P04 | Corrupt one member silently, then corrupt both. | Return an integrity failure without trusted repair evidence. Preserve divergent bytes until authority is established. |
 | P05 | Fail the remaining source during rebuild or present it as the proposed replacement. | Pause safely or reject the invalid action. No target promotion, spurious redundancy or write admission. |
+
+## Backend compatibility
+
+Use these planned checks to evaluate [decision 009](decisions/README.md#009--keep-storage-backends-replaceable). Record each backend and its results separately.
+
+1. **Build independently.** Build the core and run `make test` without SPDK headers, libraries or runtime initialization. Build each persistent adapter with only its own storage dependencies.
+2. **Run the same block contract tests.** Exercise B01 and B02 on each backend. Check that a rejected submission issues no I/O and produces no callback. An accepted request gets exactly one deferred completion on the owner thread. Keep buffers alive until completion. Check that a short transfer or uncertain flush fences the volume. Report which failures required injection.
+3. **Reopen across backends.** On a blank disposable whole-member image, write distinct patterns to the first and last volume blocks through backend A. Wait for both writes to complete, then flush and wait for success. Drain, close and release ownership. In a fresh process, use backend B to verify the same member identity, geometry, mapping and exclusive ownership. Reopen without formatting and read back both blocks. Independently compare the entire image with the expected bytes, including the untouched 4 MiB reserve. Repeat with the backends reversed and fresh patterns.
+4. **Reject incompatible bindings.** Try a mismatched identity, a competing writer and a backend without the required flush guarantee. Each attempt must leave the image unchanged.
+
+Start with SPDK AIO and a proposed POSIX file adapter. When a second persistent adapter is available, repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding. Image interoperability alone cannot establish physical power-loss behavior.
 
 ## Management and monitoring
 

@@ -69,7 +69,9 @@ Check the grammar and uniqueness, reserve a new ID, write an empty leaf and add 
 
 ### PUT or replace
 
-1. Validate the bucket, key and declared size. Stream into reserved extents, calculating each checksum. Reject a byte-count mismatch. Build any extent pages bottom-up.
+The [M1 implementation](object-store.md#current-implementation) buffers the complete value, checks its length and reserves at most one contiguous extent. If the re-encoded leaf does not fit, PUT returns a capacity error and preserves the previous root. The general procedure below includes streaming and page splits for M2.
+
+1. Validate the bucket, key and declared size. [Plan the complete mutation](space-allocation.md#planning-rollback-and-free), including a dry run of the path changes below. Reserve data, mapping pages, namespace changes and catalog together. Stream into private extents, calculating each checksum. Reject a byte-count mismatch. Build any extent pages bottom-up.
 2. Locate the existing entry or insertion position. Replace or insert exactly one key with the new time, tag and locator. Empty objects allocate no payload.
 3. Rebuild the candidate leaf from the sorted keys. Recompute the shared prefix before measuring space. A short new prefix can expand every prior suffix.
 4. If a page overflows, consider each legal split boundary. Re-encode each half independently. Choose the fitting boundary with the smallest difference in encoded sizes, preferring the lower boundary on a tie. Propagate the minimum of the right subtree. For internal splits, promote the dividing separator and move its child into the new right page's leftmost field.
@@ -80,6 +82,8 @@ A key longer than the supported limit fails validation. A logically valid page w
 ### DELETE
 
 Remove the exact record and re-encode the leaf. Remove empty children from their parents. Update every affected separator, including changes to an ancestor's subtree minimum. A longer replacement separator can require an internal split even on deletion. Collapse a root with a single child. Keep a single empty root leaf after the last delete. Non-root internal pages may temporarily have one child to preserve equal leaf depth. Version 1 leaves sparse nonempty pages in place. Track utilization before adding a merge policy.
+
+Dry-encode that path before reserving [aligned DELETE workspace](space-allocation.md#reserves-and-admission). A missing key in an existing bucket needs no new generation. A real deletion succeeds only after publication. Both the retired map and its data remain unavailable until [safe reclamation](space-reclamation.md#when-a-run-becomes-free). A later maintenance failure cannot revoke the deletion.
 
 ## Example sources
 

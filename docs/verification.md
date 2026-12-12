@@ -2,7 +2,7 @@
 
 [Operations](operations.md) · [Recovery](recovery.md) · [Evaluation](evaluation.md) · [Roadmap](../ROADMAP.md)
 
-**All cases are planned.** These cover the object subsystem across M1 and M2. See the [smaller M1 gate](first-milestone.md#exit-evidence) and [cross-layer verification](system-verification.md) for the other boundaries. These are test inputs and pass conditions for a future implementation. They are not a test run. A useful contribution can be a smaller counterexample, a missing failure point or a more precise oracle.
+These cases specify the object subsystem across M1 and M2. See the [object validation record](validation/2026-12-12-object-round-trip.md) for executed checks, the [M1 gate](first-milestone.md#exit-evidence) and [cross-layer verification](system-verification.md) for the other boundaries. A useful contribution can be a smaller counterexample, a missing failure point or a more precise oracle.
 
 ## Reference model
 
@@ -14,7 +14,7 @@ Use an independent sorted map from bucket and raw key bytes to complete payloads
 | --- | --- | --- |
 | F01 | Encode the [two-key leaf](format.md#worked-leaf-at-lba-100) and decode it independently. | Offsets 16315 and 16246, free bounds 147 and 16246. The second key ends with bytes from [16310,16315). |
 | F02 | Add `photo/2025/z.jpg` to F01 and remove it again. | The shared prefix contracts to `photo/202` then expands to `photo/2026/`. All original keys survive. |
-| F03 | Use a single key, a key equal to its page prefix, and two UTF-8 keys `一` and `丁`. | Empty suffixes round-trip. The last pair shares bytes `e4 b8`, which alone do not form complete UTF-8. |
+| F03 | Use a single key, a key equal to its page prefix, and two UTF-8 keys encoded as `e4 b8 80` (U+4E00) and `e4 b8 81` (U+4E01). | Empty suffixes round-trip. The last pair shares bytes `e4 b8`, which alone do not form complete UTF-8. |
 | F04 | Flip a checksum bit. Separately, recompute valid checksums over overlapping slots, bad lengths, an invalid child LBA and a cycle. | Reject each page or traversal safely, without an out-of-bounds read, loop or unbounded allocation. |
 | F05 | Try 0, 1, 1,024 and 1,025 key bytes. Preserve `a//b`, `a/../b`, embedded zero and both Unicode normalization forms of é. | Accept exactly the permitted lengths and valid encodings. Distinct byte strings remain distinct keys. |
 | F06 | Insert enough nearly identical long keys to split a leaf, internal page and root. Delete the first key of an interior subtree. | Re-encoding fits every page. Each separator equals its right subtree minimum. All leaves remain at the same depth. |
@@ -51,5 +51,9 @@ Inject faults before and after each transfer, between 4 KiB pieces of a metadata
 | C08 | Read the same uncached page concurrently, fail the fill, then reuse the LBA in another generation. | One in-flight fill for the original handle. All waiters see the error. Later access returns only the new page. |
 | C09 | Supply a body shorter or longer than declared and force a flush error in a separate trial. | Body mismatch aborts before slot submission. An uncertain slot outcome stops service until recovery. |
 | C10 | Run a large LIST with a small cache and simultaneous point reads. | Resident memory respects recorded component budgets. Pin exhaustion yields backpressure or a resource error without deadlock. |
+| C11 | Fail flush 2 without persisting the new slot, restart the process with the volatile slot intact, then attempt another PUT. Persist only a block reused from the previous slot and simulate cache loss. | A successful pre-write flush protects the recovered generation. A failed pre-write flush allows no new writes. OPEN and GET alone issue no flush. |
+| C12 | Corrupt a live leaf after OPEN. Separately, give an extent a valid leaf checksum but overlap the other slot's catalog. | A reader reports the damaged leaf and subsequent publication stops. Recovery refuses the conflicting allocation. |
 
 For every recovered image, run a separate graph walker. Compare every summary and payload against the allowed committed views. Assert that the free set is disjoint from all protected pages and extents. Validate both slots, even when only one is selected. Report the failing invariant and exact operation history before investigating throughput.
+
+The planned [S01–S11 pressure and failure campaign](space-validation.md#failure-campaign) extends these cases to fragmented placement, metadata headroom, root advance, stale ownership, compaction and alternative mappings. Run each applicable case before accepting a performance comparison.
