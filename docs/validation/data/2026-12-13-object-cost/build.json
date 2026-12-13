@@ -1,0 +1,11 @@
+{
+  "base_commit": "4a7222f27d4b9e0377fa17189dab37c80a6a3662",
+  "compiler": "GCC 13.3.0",
+  "flags": "-std=c17 -O2 -g -Wall -Wextra -Wpedantic -Werror -Wconversion -Wshadow -Wstrict-prototypes",
+  "command": "make -j3 cost-experiments",
+  "binaries": {
+    "object_cost": "0721ffd49a7e96eddf0b0d3fdc24c7c13e3833e0c920727a56f4d830754a1c5f",
+    "object_churn": "3eb0a1577e69ea149924973e800bba77a152407e0a3c7785c3da7ebfa4299881"
+  },
+  "scope": "Experiment additions; production core and disk format unchanged."
+}

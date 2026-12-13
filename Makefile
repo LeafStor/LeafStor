@@ -14,7 +14,7 @@ SANITIZERS = -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-
 SPDK_PACKAGES = spdk_event spdk_event_bdev spdk_event_accel spdk_event_sock \
 	spdk_event_iobuf spdk_event_keyring spdk_sock_posix spdk_bdev_aio spdk_env_dpdk
 
-.PHONY: all test sanitize spdk clean
+.PHONY: all test sanitize spdk cost-experiments cost-experiment-tests clean
 all: $(CHECKS)
 
 build:
@@ -36,6 +36,28 @@ test: $(CHECKS)
 
 sanitize: $(addsuffix _sanitize,$(CHECKS))
 	@set -e; for test in $^; do ASAN_OPTIONS=detect_leaks=1 ./$$test; done
+
+# Isolated buffered-POSIX experiment harnesses. No adapter is added to the
+# production core, and these targets require neither SPDK nor a block device.
+COST_IMAGE = experiments/bench_image.c
+COST_FILES = experiments/bench_files.c
+COST_HEADERS = experiments/bench_image.h experiments/bench_files.h
+cost-experiments: build/object-cost build/object-churn
+cost-experiment-tests: build/test_bench_image build/test_bench_files
+	@set -e; for test in $^; do ./$$test; done
+
+build/object-cost: $(CORE) $(OBJECT) $(COST_IMAGE) $(COST_FILES) \
+	experiments/object_cost.c $(HEADERS) $(OBJECT_HEADERS) $(COST_HEADERS)
+build/object-churn: $(CORE) $(OBJECT) $(COST_IMAGE) experiments/object_churn.c \
+	$(HEADERS) $(OBJECT_HEADERS) experiments/bench_image.h
+build/test_bench_image: $(CORE) $(COST_IMAGE) experiments/test_bench_image.c \
+	include/leafstor/block.h experiments/bench_image.h
+build/test_bench_files: src/object_format.c $(COST_FILES) \
+	experiments/test_bench_files.c $(OBJECT_HEADERS) experiments/bench_files.h
+
+build/object-cost build/object-churn build/test_bench_image build/test_bench_files: | build
+	$(CC) $(CPPFLAGS) -Iinclude -Isrc -Iexperiments -std=c17 $(CFLAGS) $(WARNINGS) \
+		$(filter %.c,$^) -o $@
 
 # SPDK constructors must survive static linking. Keep system libraries outside
 # whole-archive, following https://spdk.io/doc/pkgconfig.html.
@@ -59,3 +81,4 @@ spdk: $(CORE) $(OBJECT) $(SPDK_APP) app/object_image.h $(OBJECT_HEADERS) \
 
 clean:
 	rm -f $(CHECKS) $(addsuffix _sanitize,$(CHECKS)) build/leafstor-spdk-image
+	rm -f build/object-cost build/object-churn build/test_bench_image build/test_bench_files

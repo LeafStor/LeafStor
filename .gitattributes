@@ -4,8 +4,14 @@
 *.c text eol=lf
 *.h text eol=lf
 *.sh text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.csv text eol=lf
 *.env text eol=lf
 Makefile text eol=lf
 LICENSE text eol=lf
 NOTICE text eol=lf
 *.png binary
+*.gz binary
+*.zip binary

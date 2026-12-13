@@ -4,6 +4,17 @@ Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md
 
 By default, use a short branch name without a prefix, such as `spdk-block-foundation`.
 
+## Build one layer at a time
+
+Work steadily in small, reviewable steps. Before expanding into the next layer,
+make the current layer's invariants, failure behavior and resource costs clear,
+run the applicable checks and record the remaining gaps. Define the acceptance
+evidence for each step before implementation. Investigate a measured cost before
+choosing an optimization, change one concern at a time and compare against the
+preserved baseline. Performance gains must not weaken correctness or durability.
+Treat an inconclusive or negative result as useful evidence; do not add features
+or complexity merely to move to the next milestone.
+
 ## First merge into main
 
 Until the first merge, keep M1 work on `spdk-block-foundation`. Read the [first merge checklist](PROGRESS.md#first-merge-review) at the start of each session. Before handoff, compare the latest object test results with the checklist and update it when the evidence changes.

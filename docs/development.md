@@ -92,6 +92,12 @@ The current API buffers a complete value up to 1 MiB. One root leaf per bucket l
 
 ## Recording evidence
 
+The [object-cost experiment harness](../experiments/README.md) supplies an
+isolated buffered-POSIX image adapter and a durable per-object-file baseline.
+Build with `make cost-experiments cost-experiment-tests`. Its [first results](validation/2026-12-13-object-cost.md)
+are limited to serial, small-namespace operations on disposable ext4 files;
+they do not establish SPDK, raw-device or full M2 performance.
+
 For each run, record the LeafStor revision, Ubuntu release, CPU architecture, compiler, backend and its version or commit, filesystem, commands and results. Use the [backend compatibility plan](system-verification.md#backend-compatibility) when adding an adapter. The [block validation record](validation/2026-12-12-block-foundation.md) shows how to document each check separately.
 
 | Check | What a successful run establishes | What it does not establish |

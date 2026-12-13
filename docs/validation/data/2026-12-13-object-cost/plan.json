@@ -1,0 +1,63 @@
+{
+  "trials": 5,
+  "samples": 256,
+  "warmup_overwrites": 32,
+  "get_warmup": "one full verified GET per key",
+  "cases": [
+    {
+      "name": "0-64-prefix",
+      "size": 0,
+      "keys": 64,
+      "style": "prefix"
+    },
+    {
+      "name": "4096-64-prefix",
+      "size": 4096,
+      "keys": 64,
+      "style": "prefix"
+    },
+    {
+      "name": "65536-64-prefix",
+      "size": 65536,
+      "keys": 64,
+      "style": "prefix"
+    },
+    {
+      "name": "1048576-64-prefix",
+      "size": 1048576,
+      "keys": 64,
+      "style": "prefix"
+    },
+    {
+      "name": "4096-1-prefix",
+      "size": 4096,
+      "keys": 1,
+      "style": "prefix"
+    },
+    {
+      "name": "4096-160-prefix",
+      "size": 4096,
+      "keys": 160,
+      "style": "prefix"
+    },
+    {
+      "name": "4096-64-random",
+      "size": 4096,
+      "keys": 64,
+      "style": "random"
+    }
+  ],
+  "image_bytes": 536870912,
+  "seed_rule": "20261213 + case_index*100 + trial",
+  "order": "shuffled cases, alternating backend order",
+  "timing": "operation only; fixture/key generation and byte oracle excluded",
+  "interpretation": "Exploratory paired ratios. A candidate signal requires >=15% improvement, all five trials in the same direction, and the paired 95% log-ratio t interval excluding 1. Intervals are not adjusted for multiple comparisons; tail percentiles are descriptive.",
+  "limitations": [
+    "serial small namespace",
+    "warm cache",
+    "buffered ext4 on WSL",
+    "no LIST or ordered index in file baseline",
+    "no raw-device/power-loss claims",
+    "application bytes omit filesystem metadata and journal traffic"
+  ]
+}

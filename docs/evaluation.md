@@ -4,7 +4,7 @@
 
 These experiments evaluate the single-device object path after M1. The estimates below count object-volume traffic. Future protected layouts must also measure physical member traffic, verification and rebuild overhead at the same logical workload.
 
-All numbers below are arithmetic examples or proposed test settings. There are **no benchmark results**. The design is worth keeping only if measurements justify its complexity.
+The numbers below are arithmetic examples or proposed test settings. The separate [initial cost experiment](validation/2026-12-13-object-cost.md) reports measured serial PUT/GET costs for small namespaces on WSL ext4; it does not validate the broader M2 workloads proposed here. No performance advantage was established in that run. The design is worth keeping only if measurements justify its complexity.
 
 The [fragmentation model](space-model.md) extends this baseline through 1 PiB. It compares object trees, global mapping and short inline lists. Use the [workload matrix](space-validation.md#workload-matrix) and [allocation measurements](management.md#object-space-observations) to separate encoding costs from placement and reclamation.
 
