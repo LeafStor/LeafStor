@@ -6,6 +6,8 @@
 
 ## Smallest useful implementation
 
+Implement the block and object engine in Rust, with an ironspdk device adapter behind the [LeafStor backend contract](block-storage.md#current-implementation-boundary). The core and deterministic simulator must build and test without SPDK; device-specific runtime and FFI belong to the adapter.
+
 | Build now | Boundary for later |
 | --- | --- |
 | Device discovery by identity, exclusive claim, aligned reads and writes, flush and close | Multi-device discovery, hot plug and replacement |
@@ -17,7 +19,7 @@
 
 Use the [version 1 page layout](format.md) from the start. Reject an unsupported page kind or object mode on open. Reject an oversized object, full leaf or lack of a contiguous run before publication. Never truncate a key or silently split data into an unsupported representation. M1 may conservatively retain retired allocations until reopen. Report exhaustion rather than reusing protected blocks.
 
-The [image demonstration](validation/2026-12-12-object-round-trip.md) exercises the local object path. Before the first new write after reopen, the prototype [flushes the recovered roots](recovery.md#first-write-after-reopen) once to protect against cached slot writes from the previous process.
+The [object image test](development.md#object-image-test) exercises the local Rust object path. See [current checks](../PROGRESS.md#current-checks) for the backends actually tested. Before the first new write after reopen, the prototype [flushes the recovered roots](recovery.md#first-write-after-reopen) once to protect against cached slot writes from the previous process.
 
 ## Demonstration trace
 

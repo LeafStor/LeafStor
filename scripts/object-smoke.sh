@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-binary=${1:-"$repo_dir/build/leafstor-spdk-image"}
+binary=${1:-"$repo_dir/target/debug/leafstor-spdk-image"}
 if [[ $# -gt 1 || $(uname -s) != Linux || ! -x $binary ]]; then
     echo "Usage: bash scripts/object-smoke.sh [PATH_TO_BUILT_LINUX_BINARY]" >&2
     exit 2
@@ -53,7 +53,7 @@ def run(op, *args, body=b"", output=b"", code=0, volume=uuid, generation=None):
         assert line.encode() in result.stderr.splitlines(), result.stderr
 
 
-# The reference checksum and disk parser are independent of LeafStor's C codec.
+# The reference checksum and disk parser are independent of LeafStor's codec.
 table = []
 for byte in range(256):
     crc = byte
@@ -232,7 +232,7 @@ try:
         os.fsync(file.fileno())
     run("get", "lab", b"large".hex(), code=6)
     print("PASS: corrupted payload rejected before returning any bytes.")
-    print("This test uses a disposable SPDK AIO image and process restarts.")
+    print(f"This test uses a disposable image and process restarts: {binary}")
 except BaseException:
     print(f"FAILED: fixture preserved at {root}", file=sys.stderr)
     raise

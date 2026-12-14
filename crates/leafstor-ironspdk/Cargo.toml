@@ -1,0 +1,18 @@
+[package]
+name = "leafstor-ironspdk"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "LeafStor SPDK backend using the ironspdk runtime"
+
+[dependencies]
+leafstor = { path = "../.." }
+ironspdk = "=0.2.7"
+ironspdk-sys = "=0.2.7"
+
+[build-dependencies]
+cc = "1.2"
+
+[[bin]]
+name = "leafstor-spdk-image"
+path = "src/main.rs"

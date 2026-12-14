@@ -2,7 +2,7 @@
 
 [Operations](operations.md) · [Recovery](recovery.md) · [Evaluation](evaluation.md) · [Roadmap](../ROADMAP.md)
 
-These cases specify the object subsystem across M1 and M2. See the [object validation record](validation/2026-12-12-object-round-trip.md) for executed checks, the [M1 gate](first-milestone.md#exit-evidence) and [cross-layer verification](system-verification.md) for the other boundaries. A useful contribution can be a smaller counterexample, a missing failure point or a more precise oracle.
+These cases specify the object subsystem across M1 and M2. See [current Rust validation](../PROGRESS.md#current-checks) for executed checks, the [M1 gate](first-milestone.md#exit-evidence) and [cross-layer verification](system-verification.md) for the other boundaries. The [earlier object validation record](validation/2026-12-12-object-round-trip.md) preserves its own execution context. A useful contribution can be a smaller counterexample, a missing failure point or a more precise oracle.
 
 ## Reference model
 

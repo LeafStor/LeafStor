@@ -2,7 +2,7 @@
 
 [System](architecture.md) · [M1](first-milestone.md) · [Volume format](format.md) · [System tests](system-verification.md)
 
-The block subsystem owns the mapping from a volume address to media. It can be exercised without creating a bucket. The initial C implementation uses SPDK bdev for transport, starting with its Linux AIO file backend. The proposed volume, allocation and protection policies belong to LeafStor.
+The block subsystem owns the mapping from a volume address to media. It can be exercised without creating a bucket. Its Rust core uses a replaceable backend; ironspdk supplies runtime and DMA integration for SPDK bdev transport. The volume, allocation and protection policies belong to LeafStor.
 
 ## Volume contract
 
@@ -21,13 +21,13 @@ Distinguish bad input, unsupported operation, stale handle, read-only, busy, out
 
 ### M1 I/O boundaries
 
-Use an exclusively owned device handle. Verify that each physical sector divides the 4 KiB engine block size, or reject the device in M1. Enforce the adapter's buffer alignment and transfer limits as well. File-based injection and raw I/O must share the same range checks and error model. At the volume boundary, distinguish a rejected request with no issued writes from a transfer that may have partially reached media.
+Use an exclusively owned device handle. Verify that each physical sector divides the 4 KiB engine block size, or reject the device in M1. Enforce transfer limits and sector alignment. Ordinary Rust slices need no DMA address alignment; the adapter owns aligned transfer buffers and retains them until native completion. File-based injection and raw I/O share the same range checks and error model. At the volume boundary, distinguish a rejected request with no issued writes from a transfer that may have partially reached media.
 
 ### Current implementation boundary
 
-The [block prototype](development.md) serializes operations on one owner thread and permits one outstanding volume request. Transfer splitting is sequential. The backend interface uses member byte offsets; the public volume API uses 4 KiB LBAs. An accepted operation completes through a deferred callback. Submission acceptance and a write completion do not acknowledge durability. A flush succeeds only through its completion callback after prior transfers finish. SPDK event callbacks must not block waiting for work on the same thread.
+The [block implementation](development.md) serializes operations on one owner thread and permits one outstanding volume request. Transfer splitting is sequential. The backend interface uses member byte offsets; the public volume API uses 4 KiB LBAs. Calls return futures. Accepted native requests own their resources until completion, independently of the caller's future. A write completion does not acknowledge durability; the writer must await a successful flush after prior transfers finish. The SPDK owner thread must not block waiting for its own work.
 
-This first implementation rejects unsupported geometry or barriers and fences admission after uncertain I/O. Closing with an outstanding request returns busy; the caller drains it before releasing backend resources. Close never implies flush. The file harness checks a separate fixture manifest and holds the backing inode open with an advisory lock. This establishes cooperative ownership of a disposable test image, not exclusive ownership of a raw device against the kernel or unrelated programs. A bdev name or UUID alone does not establish backing-device identity.
+The implementation rejects unsupported geometry or barriers and fences admission after uncertain I/O or cancellation while awaiting a backend operation. Dropping a future does not undo an accepted write. `close().await` stops admission and drains accepted work before resources can be released; close never implies flush. The file harness checks a separate fixture manifest and holds the backing inode open with an advisory lock. This establishes cooperative ownership of a disposable test image, not exclusive ownership of a raw device against the kernel or unrelated programs. A bdev name or UUID alone does not establish backing-device identity.
 
 The [object engine](object-store.md) uses this API for initialization, catalog publication and recovery. Its [first write after reopen](recovery.md#first-write-after-reopen) requires a flush that can stabilize writes visible from a prior binding to the same member. SPDK Blobstore, lvol and RAID remain outside this adapter.
 
@@ -35,7 +35,7 @@ The [object engine](object-store.md) uses this API for initialization, catalog p
 
 For the first single-device profile reserve **4 MiB at the front of the member**, or 1,024 engine blocks, outside the object volume. M1 leaves this area untouched and verifies the expected member identity through the local harness. It does not create RAID membership metadata. Record the member identity and expected volume UUID in a local fixture manifest outside the object volume. Require both to match on reopen. The reserve leaves room to design a separate member format. Its presence alone does not make a disk convertible to RAID.
 
-Let D be usable member bytes divided by 4,096, rounded down. Require sufficient capacity for the reserve and the initial volume structures. The exported capacity is `4 × floor((D − 1024) / 4)` blocks. The [LeafStor block core](../src/block.c) checks the volume range and adds the reserve exactly once. Every backend receives the resulting member byte offset. In this profile array block and volume block numbers are equal. Device block numbers below also use 4 KiB units, even on a 512-byte-sector drive.
+Let D be usable member bytes divided by 4,096, rounded down. Require sufficient capacity for the reserve and the initial volume structures. The exported capacity is `4 × floor((D − 1024) / 4)` blocks. The [LeafStor block core](../src/block.rs) checks the volume range and adds the reserve exactly once. Every backend receives the resulting member byte offset. In this profile array block and volume block numbers are equal. Device block numbers below also use 4 KiB units, even on a 512-byte-sector drive.
 
 | Address in the object volume | Member placement in M1 |
 | --- | --- |

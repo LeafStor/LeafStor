@@ -2,7 +2,7 @@
 
 [Decisions](README.md) · [Allocator](../space-allocation.md) · [Reclamation](../space-reclamation.md) · [Cost model](../space-model.md) · [Test plan](../space-validation.md) · [Sources](../space-references.md)
 
-**Accepted direction for work after M1 · 2026-12-12.** Keep the ordered namespace and object-owned volume extents. Adopt C in stages, starting with A's version 1 encoding, grouped free-space search, aligned metadata reserves and nonmoving reclamation. Keep a direct locator for one run. Use the version 1 extent tree from two runs onwards in M2. Test inline lists separately before spending a format version on them. Keep live data movement optional. This refines decisions 002 and 004 and preserves 003, 005 and 009.
+**Accepted direction for work after M1 · 2026-12-12.** Keep the ordered namespace and object-owned volume extents. Adopt the staged hybrid (candidate C below), starting with the direct-or-tree layout's version 1 encoding, grouped free-space search, aligned metadata reserves and nonmoving reclamation. Keep a direct locator for one run. Use the version 1 extent tree from two runs onwards in M2. Test inline lists separately before spending a format version on them. Keep live data movement optional. This refines decisions 002 and 004 and preserves 003, 005 and 009.
 
 ## What breaks first
 
@@ -11,9 +11,11 @@
 - **The second run is expensive.** In version 1 a split 8 KiB value needs a dedicated 16 KiB extent page on top of its namespace entry. But adding descriptors to every affected leaf can increase split rates, LIST traffic and cache misses. Measure the distribution of runs per key before changing the decoder.
 - **Rebuild cost limits scale.** A bitmap alone costs 32 GiB per PiB. Reconstructing ownership, holding old views and validating cross-generation sharing require separate memory. A fast group directory does not remove this cost.
 
-M1's [first fit](../../src/object_alloc.c) and reopen-only reuse remain the baseline. The current [image results](../validation/2026-12-12-object-round-trip.md) establish no performance or long-running fragmentation result.
+M1's [first fit](../../src/allocator.rs) and reopen-only reuse remain the baseline. The [current Rust checks](../../PROGRESS.md#current-checks) establish no performance or long-running fragmentation result.
 
 ## Candidates under the same contract
+
+The letters A, B and C identify storage-design candidates for the Rust engine: direct or per-object tree, global virtual mapping, and a staged hybrid, respectively.
 
 Use the same synthetic keys, logical bytes, exported volume capacity, checksum spans, ordered listing, two-slot durability, protection policy, pinned readers, total memory limit and occupancy history. Charge every persistent index, cache, spare block, background write and barrier. Keep a common namespace record budget in the [arithmetic](../space-model.md). Give B an ordered sparse **range** map. Use the same free-space policy for A and C when comparing encodings. Vary the allocator independently against M1 first fit.
 

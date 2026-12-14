@@ -25,3 +25,4 @@ Thumbs.db
 /build/
 /.deps/
 /.zig-cache/
+/target/

@@ -8,7 +8,7 @@
 
 This protocol publishes object state within one [logical volume](block-storage.md). It assumes the block layer has established the correct volume identity, exclusive ownership, stable mapping and valid protection policy. Validate the expected volume ID against the opened binding. A valid object checksum cannot make a stale array member authoritative. Never assemble a mirror by independently choosing whichever member has the largest object generation.
 
-M1 uses these same commit barriers with serialized requests and rebuilds allocation on reopen. Concurrent pins and live reclamation below are part of M2.
+M1 uses these same commit barriers with serialized Rust async operations and rebuilds allocation on reopen. Dropping an operation while it awaits I/O stops further admission on that store; it does not cancel accepted native I/O or establish whether a mutation committed. Drain the accepted work and recover through a fresh volume binding before serving new requests. Concurrent pins and live reclamation below are part of M2.
 
 ## Failure model
 
@@ -57,7 +57,7 @@ A valid older slot plus one damaged slot cannot by itself distinguish an interru
 
 A process restart can leave device caches intact. After a failed second flush, a new process might read generations 3 and 4 while stable media still holds 3 and 2. Rebuilding the bitmap from 3 and 4 alone could make generation 2's leaf available for reuse. If that leaf is overwritten and the cached generation-4 slot is lost, the next recovery encounters a damaged generation-2 graph.
 
-The prototype therefore validates both graphs and requires one additional successful volume flush before the first new write after OPEN. The backend must stabilize the visible contents of the same target across bindings. A failed barrier stops the writer before any private block changes. This extra I/O occurs once per reopened writer, before the usual two-flush commit. OPEN and GET remain write-free. The [C11 test](verification.md#durability-pressure-and-replay) models this case.
+The prototype therefore validates both graphs and requires one additional successful volume flush before the first new write after OPEN. The backend must stabilize the visible contents of the same target across bindings. A failed barrier stops the writer before any private block changes. This extra I/O occurs once per reopened writer, before the usual two-flush commit. OPEN and GET remain write-free. The [fault case C11](verification.md#durability-pressure-and-replay) models this case.
 
 M1 serializes requests and keeps retired allocations reserved until reopen. Reuse requires that neither surviving slot nor an outstanding reader or staging operation can reach the run. The prototype exposes a single surviving slot read-only and performs no automatic repair.
 

@@ -2,7 +2,7 @@
 
 [Home](README.md) · [Good first reviews](ROADMAP.md#good-first-reviews) · [Conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
-A useful contribution is a specific failure someone else can reproduce in the block or object prototype, or in a worked design example.
+A useful contribution is a specific failure someone else can reproduce in the Rust block or object prototype, or in a worked design example.
 
 ## Pick the smallest useful change
 
@@ -11,7 +11,7 @@ A useful contribution is a specific failure someone else can reproduce in the bl
 - For a change to the block mapping, RAID policy, management interface, disk format, acknowledgment point, key order, cache ownership or scope, open a proposal first. Describe an alternative, its cost and the observation that would convince you to drop it.
 - For sensitive issues, follow the [security policy](SECURITY.md). Keep details out of public issues and pull requests.
 
-The [development guide](docs/development.md) describes the C block and object APIs, deterministic tests and SPDK image harness. Identify the affected [system component](docs/architecture.md) and [milestone](ROADMAP.md). Storage, management, observability and UI contributions are welcome. C17, Ubuntu Linux and SPDK bdev are the initial implementation choices. Discuss changes to these choices or component boundaries before submitting a large implementation. A small, reviewable proof of an idea is easier to evaluate than a complete rewrite.
+The [development guide](docs/development.md) describes the Rust block and object APIs, deterministic tests and image harnesses. Identify the affected [system component](docs/architecture.md) and [milestone](ROADMAP.md). Storage, management, observability and UI contributions are welcome. Rust, Ubuntu Linux and an ironspdk adapter over SPDK bdev are the implementation choices. Keep storage-library types and unsafe FFI inside the adapter. A small, reviewable change with explicit correctness checks is easier to evaluate than a broad implementation.
 
 ## Prepare a pull request
 
