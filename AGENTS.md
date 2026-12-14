@@ -2,11 +2,13 @@
 
 Read [the project introduction](README.md), [contribution rules](CONTRIBUTING.md) and the relevant [design decisions](docs/decisions/README.md) before editing. See [project progress](PROGRESS.md) for the implementation status. Keep the scope of a change aligned with the request.
 
-By default, use a short branch name without a prefix, such as `spdk-block-foundation`.
+LeafStor is a Rust Cargo workspace. Implement block and object behavior in the portable Rust crate; keep ironspdk, SPDK and native FFI inside the backend adapter. Follow the [Rust development workflow](docs/development.md).
+
+By default, use a short branch name without a prefix, such as `object-recovery`.
 
 ## First merge into main
 
-Until the first merge, keep M1 work on `spdk-block-foundation`. Read the [first merge checklist](PROGRESS.md#first-merge-review) at the start of each session. Before handoff, compare the latest object test results with the checklist and update it when the evidence changes.
+The first implementation has merged into `main`; branch new work from `main`. Read the [first merge checklist and current evidence](PROGRESS.md#first-merge-review) at the start of each session. Before handoff, compare the latest object test results with the checklist and update it when the evidence changes.
 
 Tell the maintainer whether to keep developing or review a PR into `main`. Name any missing or failing checks. When the first object survives a restart byte for byte and the key fault tests pass, recommend a merge review and link the results. Leave the decision to the maintainer. Passing the checklist alone does not authorize opening a PR, merging or deleting the branch.
 

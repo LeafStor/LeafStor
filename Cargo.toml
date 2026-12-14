@@ -1,0 +1,20 @@
+[package]
+name = "leafstor"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Block-native object storage"
+
+[workspace]
+members = [".", "crates/leafstor-ironspdk"]
+default-members = ["."]
+resolver = "3"
+
+[dependencies]
+getrandom = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs", "process"] }
+
+[lints.rust]
+unsafe_code = "forbid"

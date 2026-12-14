@@ -1,10 +1,13 @@
 # Block foundation validation · 2026-12-12
 
-[Project progress](../../PROGRESS.md) · [Development guide](../development.md) · [M1 scope](../first-milestone.md)
+[Current progress](../../PROGRESS.md) · [Current Rust development guide](../development.md) · [Historical M1 scope](https://github.com/LeafStor/LeafStor/blob/2144abd/docs/first-milestone.md)
 
-We tested the C block-volume prototype on **Ubuntu 24.04.5 LTS (x86-64)**.
+**Historical execution evidence.** This report describes the C prototype recorded in [revision `2144abd`](https://github.com/LeafStor/LeafStor/tree/2144abd). Its compiler names and commands apply to that revision. LeafStor's current implementation is Rust; use the current development guide above for builds and tests.
+
+We tested that block-volume prototype on **Ubuntu 24.04.5 LTS (x86-64)**.
 The builds and tests ran without root privileges on branch
 `spdk-block-foundation`, based on `d8c563a`.
+The [historical development guide](https://github.com/LeafStor/LeafStor/blob/2144abd/docs/development.md) and [Makefile](https://github.com/LeafStor/LeafStor/blob/2144abd/Makefile) describe the commands below.
 
 ## Block simulator
 
@@ -31,8 +34,8 @@ The SPDK build and the disposable image used ext4.
 
 The first run failed to acquire the single-writer claim. A debugger trace
 showed that SPDK's automatic lvol probe had opened a second writable descriptor.
-The harness now disables automatic examination and claims the AIO bdev before
-writing. It also uses a private runtime directory for each DPDK process.
+The tested harness disabled automatic examination and claimed the AIO bdev before
+writing. It also used a private runtime directory for each DPDK process.
 
 `bash scripts/spdk-smoke.sh` then passed. The 16 MiB image held a 4 MiB
 reserve followed by 3,072 volume blocks of 4 KiB each.
@@ -48,7 +51,7 @@ reserve followed by 3,072 volume blocks of 4 KiB each.
 
 ## Scope
 
-These checks cover a subset of [M1-01](../first-milestone.md#exit-evidence).
+These checks cover a subset of [M1-01 at the tested revision](https://github.com/LeafStor/LeafStor/blob/2144abd/docs/first-milestone.md#exit-evidence).
 The image run exercised a process restart. It did not exercise object
 publication, recovery or reclamation. No physical device was bound to SPDK,
 so device ownership, hardware barriers and power-loss behavior remain unverified.

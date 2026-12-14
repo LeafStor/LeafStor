@@ -2,36 +2,41 @@
 
 [Home](README.md) · [Roadmap](ROADMAP.md) · [M1 requirements](docs/first-milestone.md) · [Development guide](docs/development.md)
 
-**2026-12-12 · First object round trip verified on a disposable image.** LeafStor now stores keys, metadata and values in a block volume. A fresh process can recover the index and return the exact bytes without opening a file for each object.
+The Rust block and object engine supports a deterministic simulator, a disposable-file backend and an ironspdk 0.2.7 adapter over SPDK v26.09. Objects survive independent-process reopen with the same version 1 format. Raw-device acceptance is pending.
 
 ## First merge review
 
-**Ready to review a PR from `spdk-block-foundation` into `main`.** The three checks below passed at `2069121`. The maintainer decides when to open the PR and merge. Continue work on this branch until then.
+The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafStor/pull/1) at `613560c`. The current implementation is ready for a maintainer merge review based on the checks below. Opening or merging a PR remains the maintainer's decision.
 
-- [x] **Write the first object.** PUT the 4,097-byte fixture into bucket `lab` under key `logs/2026/a.bin`. [The completion followed both commit flushes and publication of generation 3](docs/validation/2026-12-12-object-round-trip.md#deterministic-recovery-tests).
-- [x] **Read it back after restart.** [Independent processes verified](docs/validation/2026-12-12-object-round-trip.md#image-round-trip) the length, CRC32C and every byte of the original and its 8,193-byte replacement.
-- [x] **Pass the key recovery tests.** [Simulator checks](docs/validation/2026-12-12-object-round-trip.md#deterministic-recovery-tests) exercised C01–C04, the C09 flush failures, a torn slot and reopening with a volatile cache. No mixed value or premature success was observed.
+- [x] **Write the first object.** The [object tests](tests/object.rs) verify that publication and success follow both commit flushes.
+- [x] **Read it back after restart.** The [image test](scripts/object-smoke.sh) independently verifies original, replacement, empty and 1 MiB values in fresh processes on both file and ironspdk backends.
+- [x] **Pass the key recovery tests.** Deterministic tests cover interrupted private writes, torn slots, both flush failures, corruption, cached roots across restart, cancellation and conservative reuse. The ironspdk test also exercises real pending AIO cancellation/drain, a competing writer and injected flush-completion failures.
 
-Keep this checklist tied to the tested revision, backend, commands and results. Reopen a check if it regresses. [Full M1 acceptance](docs/first-milestone.md#exit-evidence) still requires an authorized disposable block device and further fault coverage.
+Full M1 acceptance still requires an authorized disposable block device and further fault coverage. Process restart and simulated persistence loss do not establish physical power-loss survival.
 
 ## What works
 
-The [object engine](docs/object-store.md#current-implementation) supports initialization, reopen, up to 128 buckets, PUT, replacement and exact GET. Each bucket has one prefix-compressed root leaf. Values range from empty to 1 MiB in one contiguous extent. A full leaf or insufficient space leaves the old root intact. Reopen validates both graphs and rebuilds the allocation bitmap. Retired blocks stay reserved until reopen.
+The [object engine](src/object.rs) supports initialization, reopen, up to 128 buckets, PUT, replacement and exact GET. Each bucket has one prefix-compressed root leaf. Values range from empty to 1 MiB in one contiguous extent. A full leaf or insufficient space leaves the old root intact. Reopen validates both graphs and rebuilds allocation state. Retired blocks stay reserved until reopen.
 
-The C17 [block layer](docs/block-storage.md#current-implementation-boundary) maps 4 KiB volume blocks onto one member, preserving the first 4 MiB. SPDK AIO is the only persistent adapter tested. The core and simulator run without SPDK.
+The [block layer](src/block.rs) maps 4 KiB volume blocks onto one member, preserving the first 4 MiB. The core and simulator build without SPDK. The [ironspdk adapter](crates/leafstor-ironspdk/src/lib.rs) isolates runtime, DMA and device handles; its private ABI bridge supplies SPDK operations absent from the wrapper.
 
-## Tested on Ubuntu 24.04.5 LTS
+## Current checks
+
+Verified with Rust 1.100.1 on Ubuntu 24.04.5 LTS under WSL2, using synthetic data and disposable regular files.
 
 | Check | Result |
 | --- | --- |
-| GCC and Clang with sanitizers | 15 block, 5 format and 9 object test groups passed in the GCC build and in the Clang build with ASan, leak detection and UBSan. |
-| SPDK v26.09 AIO | Separate processes verified the original, replacement, empty and 1 MiB objects. Damage to a payload caused GET to return no bytes and an integrity error. |
+| `cargo test --locked` | 41 tests passed: 19 block, 3 file binding, 5 format, 3 adversarial parser and 11 object/recovery tests. |
+| Rust formatting and Clippy | Formatting checked; portable and ironspdk targets passed Clippy with warnings denied. |
+| File backend | Block and object image tests passed, including independent whole-member/format checks, identity/lock rejection and corruption with no partial GET output. |
+| ironspdk 0.2.7 / SPDK v26.09 | The same image checks passed. The separately enabled AIO contract test passed cancellation/drain, descriptor lifetime, writer claim and injected first/final flush failures. |
+| Backend compatibility | The [two-way script](scripts/backend-compat.py) passed file ↔ ironspdk block/object reopening, replacement, empty/1 MiB values and incompatible binding rejection. No reformatting occurs during a handoff. |
 
-See the [object validation record](docs/validation/2026-12-12-object-round-trip.md) and [earlier block checks](docs/validation/2026-12-12-block-foundation.md). No performance benchmarks have been published.
+The SPDK adapter remains Linux-only. No raw-device, physical-power-loss, RAID or concurrent-reader acceptance is claimed. No performance improvement is established by these correctness checks.
 
 ## Current priorities
 
-- Keep the focus on object correctness. Expand fault coverage and verify recovery across more sequences of overwrites and reopens.
-- [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Start with a deterministic free-space model and [pressure cases](docs/space-validation.md). Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work. The estimates are analytical.
-- Device I/O development, RAID, drive failures and replacement are on hold. Raw devices and physical power loss remain unverified.
-- Preserve [backend independence](docs/decisions/README.md#009--keep-storage-backends-replaceable). The [two-way POSIX and SPDK image experiment](docs/system-verification.md#backend-compatibility) remains pending.
+- Continue object fault coverage across longer overwrite/reopen sequences.
+- Keep the storage backend boundary independent of ironspdk and SPDK.
+- [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work.
+- RAID, drive replacement and raw-device acceptance remain separate work.

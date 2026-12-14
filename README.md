@@ -2,13 +2,13 @@
 
 [Progress](PROGRESS.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [On-disk format](docs/format.md) · [Contribute](CONTRIBUTING.md)
 
-**LeafStor is an open-source storage system in development.** The banner shows the planned architecture, from block I/O to the operator's console.
+**LeafStor is an open-source storage system written in Rust, currently in development.** The banner shows the planned architecture, from block I/O to the operator's console.
 
 I want to build the block layer, manage disks and volumes, protect data with RAID, and serve objects directly from that storage. The same system should let an operator see a failed drive, understand which volumes are affected and follow a replacement through rebuild and verification.
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
 
-The C17 prototype stores keys, metadata and payloads directly in a LeafStor block volume. A new process can reopen the volume and GET the original bytes. The [Ubuntu image test](docs/development.md#object-image-test) uses SPDK AIO to supply a disposable block member. The object engine uses no per-object files or host directory index. Raw-device acceptance is pending.
+The Rust engine stores keys, metadata and payloads directly in a LeafStor block volume. A new process can reopen the volume and GET the original bytes. The [Ubuntu image test](docs/development.md#object-image-test) uses an ironspdk adapter over SPDK AIO to supply a disposable block member. The core also runs with a deterministic simulator and a file backend, without SPDK. The object engine uses no per-object files or host directory index. Raw-device acceptance is pending.
 
 See [project progress](PROGRESS.md) for the [first merge checklist](PROGRESS.md#first-merge-review) and [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) for the replaceable I/O backend contract.
 

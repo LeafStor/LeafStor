@@ -6,11 +6,11 @@
 
 ## Current implementation
 
-The [C API](../include/leafstor/object.h) supports explicit initialize, open, create bucket, PUT and exact GET. The engine addresses [volume blocks](block-storage.md) exclusively. A catalog entry selects the bucket's single 16 KiB root leaf. A binary search finds the exact key by comparing its reconstructed bytes. An empty object has no payload blocks. A nonempty object has one contiguous extent of up to 1 MiB.
+The [Rust `Store<B>` API](../src/object.rs) supports explicit initialize, open, create bucket, PUT and exact GET through async methods. Its backend parameter implements the portable LeafStor contract; object operations do not depend on ironspdk types or its executor. The engine addresses [volume blocks](block-storage.md) exclusively. A catalog entry selects the bucket's single 16 KiB root leaf. A binary search finds the exact key by comparing its reconstructed bytes. An empty object has no payload blocks. A nonempty object has one contiguous extent of up to 1 MiB.
 
 PUT stages a bounded value and builds a new leaf and catalog in private blocks. It publishes the alternate slot through the [commit protocol](recovery.md). GET reads the entire extent into a private buffer, verifies CRC32C and padding, then copies only the logical bytes to the caller. An integrity failure exposes no partial value. A damaged live leaf also prevents further commits on that handle.
 
-The [image test](development.md#object-image-test) starts a new process per command. Its manifest supplies identities only. All lookup and allocation state comes from the volume. See the [observed block placements](validation/2026-12-12-object-round-trip.md#image-round-trip).
+The [image test](development.md#object-image-test) starts a new process per command, checks payload bytes and reports observed block placements. Its manifest supplies identities only. All lookup and allocation state comes from the volume. See [current validation](../PROGRESS.md#current-checks) for the backends actually tested.
 
 ## Contract across M1 and M2
 

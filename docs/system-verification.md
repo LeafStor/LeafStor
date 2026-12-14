@@ -4,7 +4,7 @@
 
 These cases are proposed tests. Each needs an independent oracle, a reproducible initial state and a failure trace. Keep M1 focused on the single-device tests. Run the later cases when the corresponding interfaces exist.
 
-The current [block tests and SPDK image harness](development.md) exercise selected single-device behaviors from B01 and B02. Report the individual checks and backend actually run; their existence does not mark either whole system case or M1 as complete.
+The current [Rust block tests and image harnesses](development.md) exercise selected single-device behaviors from B01 and B02 through the simulator, file and ironspdk backends. Report the individual checks and backend actually run; their existence does not mark either whole system case or M1 as complete.
 
 ## Volume and protection
 
@@ -23,14 +23,14 @@ The current [block tests and SPDK image harness](development.md) exercise select
 
 ## Backend compatibility
 
-Use these planned checks to evaluate [decision 009](decisions/README.md#009--keep-storage-backends-replaceable). Record each backend and its results separately.
+Use these checks to evaluate [decision 009](decisions/README.md#009--keep-storage-backends-replaceable). Record each backend and its results separately in [project progress](../PROGRESS.md#current-checks); the requirements below are not evidence that every case has run.
 
-1. **Build independently.** Build the core and run `make test` without SPDK headers, libraries or runtime initialization. Build each persistent adapter with only its own storage dependencies.
-2. **Run the same block contract tests.** Exercise B01 and B02 on each backend. Check that a rejected submission issues no I/O and produces no callback. An accepted request gets exactly one deferred completion on the owner thread. Keep buffers alive until completion. Check that a short transfer or uncertain flush fences the volume. Report which failures required injection.
+1. **Build independently.** Build the core and run `cargo test --locked` without SPDK headers, libraries or runtime initialization. Build each persistent adapter with only its own storage dependencies.
+2. **Run the same block contract tests.** Exercise B01 and B02 on each backend. Check that a rejected submission issues no I/O. An accepted native request completes once on the owner thread and owns its buffers through completion, even if its caller drops the future. Check cancellation, removal and drain-before-close behavior. A short transfer or uncertain flush fences the volume. Report which failures required injection.
 3. **Reopen across backends.** On a blank disposable whole-member image, write distinct patterns to the first and last volume blocks through backend A. Wait for both writes to complete, then flush and wait for success. Drain, close and release ownership. In a fresh process, use backend B to verify the same member identity, geometry, mapping and exclusive ownership. Reopen without formatting and read back both blocks. Independently compare the entire image with the expected bytes, including the untouched 4 MiB reserve. Repeat with the backends reversed and fresh patterns.
 4. **Reject incompatible bindings.** Try a mismatched identity, a competing writer and a backend without the required flush guarantee. Each attempt must leave the image unchanged.
 
-Start with SPDK AIO and a proposed POSIX file adapter. When a second persistent adapter is available, repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding. Image interoperability alone cannot establish physical power-loss behavior.
+Use the file and ironspdk AIO backends with `python3 scripts/backend-compat.py A B`, supplying the two image binary paths. Repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding. Image interoperability alone cannot establish physical power-loss behavior; see [project progress](../PROGRESS.md) for completed checks.
 
 ## Management and monitoring
 

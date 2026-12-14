@@ -2,7 +2,7 @@
 
 [Decision 010](decisions/010-object-space.md) · [Format](format.md) · [Reclamation](space-reclamation.md) · [Sizing](space-model.md) · [Verification](space-validation.md)
 
-**Target for M2.** Keep one writer. Allocate in 4 KiB volume blocks. Keep 16 KiB pages aligned to four blocks. Never feed a member address, object byte offset or pool offset to this allocator. The [M1 allocator](../src/object_alloc.c) still uses address-ordered first fit, a bitmap, at most three pending runs and conservative retention until reopen. This design changes none of its bytes.
+**Target for M2.** Keep one writer. Allocate in 4 KiB volume blocks. Keep 16 KiB pages aligned to four blocks. Never feed a member address, object byte offset or pool offset to this allocator. The [M1 allocator](../src/allocator.rs) still uses address-ordered first fit, a bitmap, at most three pending runs and conservative retention until reopen. This design changes none of its bytes.
 
 ## Pick a search strategy
 

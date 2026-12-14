@@ -4,6 +4,8 @@
 
 Each milestone defines a deliverable and the evidence required to complete it. See [project progress](PROGRESS.md) for the current implementation, test results and next steps.
 
+LeafStor uses Rust, with ironspdk behind the [replaceable storage backend interface](docs/decisions/README.md#009--keep-storage-backends-replaceable). The core and deterministic simulator build without SPDK.
+
 | Stage | Deliverable | Exit evidence |
 | --- | --- | --- |
 | M1 · One device | Local block layer, one volume, catalog, root leaf, PUT, GET and two-slot recovery | [M1-01 through M1-05](docs/first-milestone.md#exit-evidence), including a real disposable block-device round trip. Use images for repeatable failure injection. |

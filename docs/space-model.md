@@ -2,13 +2,13 @@
 
 [Decision 010](decisions/010-object-space.md) · [Allocation design](space-allocation.md) · [Version 1 layout](format.md) · [Evaluation plan](evaluation.md) · [Recovery](recovery.md)
 
-**Analytical estimates only.** The [M1 image tests](validation/2026-12-12-object-round-trip.md) cover single-extent objects. These estimates size a future engine. Aligned metadata pages can run out before payload space. With packed trees, a 10 GiB PUT can need 22 to 5,168 such pages just to describe its payload.
+**Analytical estimates only.** The [current Rust checks](../PROGRESS.md#current-checks) cover M1 single-extent objects. These estimates size a future engine. Aligned metadata pages can run out before payload space. With packed trees, a 10 GiB PUT can need 22 to 5,168 such pages just to describe its payload.
 
-Compare one bucket on the same exported volume with the same keys, payload runs, per-run checksums, immutable 16 KiB pages, 4 KiB blocks and [publication guarantees](recovery.md#format-and-publication). Vary the allocator separately.
+Compare the storage-design candidates from [decision 010](decisions/010-object-space.md#candidates-under-the-same-contract) for the Rust engine. Use one bucket on the same exported volume with the same keys, payload runs, per-run checksums, immutable 16 KiB pages, 4 KiB blocks and [publication guarantees](recovery.md#format-and-publication). Vary the allocator separately.
 
-- **A** uses the version 1 direct locator or a per-object extent tree.
-- **B** uses a monotonically allocated virtual range and a shared sparse forward map. Assume the same 32-byte run descriptors and 16-byte internal entries as A. Charge every nonempty value a mapping, even a single run. Price reverse indexing separately.
-- **C** uses A with the proposed group allocator. Where marked **C4**, also assume the experimental inline format for two to four runs. Until that format is approved, C and A have identical mapping costs for a given placement.
+- **A · Direct or per-object tree** uses the version 1 direct locator or a per-object extent tree.
+- **B · Global virtual mapping** uses a monotonically allocated virtual range and a shared sparse forward map. Assume the same 32-byte run descriptors and 16-byte internal entries as A. Charge every nonempty value a mapping, even a single run. Price reverse indexing separately.
+- **C · Staged hybrid** uses A with the proposed group allocator. Where marked **C4 · Inline experiment**, also assume the experimental inline format for two to four runs. Until that format is approved, C and A have identical mapping costs for a given placement.
 
 ## Run count and page demand
 
@@ -128,4 +128,4 @@ For each surviving root, count reachable metadata pages `P` and run references `
 
 With fixed-size pages, a bitmap pass takes `O(P + R + V / (4096 × 64))` work for traversal and word marking, counting each covered word once per root plus run boundaries. Sorting ownership intervals for overlap validation adds `O(K log K)` work and `O(K)` records for `K` checked intervals, including any metadata intervals. Budget scratch separately. Startup checks payload references and verifies payload checksums on read. A full data scrub is a separate measurement.
 
-At 1 PiB in the 4 KiB case, even a hypothetical 16-byte interval per payload would consume `219,902,325,555 × 16` bytes, about **3.2 TiB per graph**, before keys, metadata intervals and sorting costs. The [prototype](../src/object_alloc.c) records much more owner detail. Limit writable scale to a proven recovery budget. One bounded-memory alternative is to validate disjoint LBA windows in successive walks, clipping intersecting intervals to each window while comparing their complete original descriptors. This trades RAM for repeated traversal. Validate every window and all graph invariants before enabling reuse. Benchmark recovery time before raising the limit.
+At 1 PiB in the 4 KiB case, even a hypothetical 16-byte interval per payload would consume `219,902,325,555 × 16` bytes, about **3.2 TiB per graph**, before keys, metadata intervals and sorting costs. The [prototype](../src/allocator.rs) records much more owner detail. Limit writable scale to a proven recovery budget. One bounded-memory alternative is to validate disjoint LBA windows in successive walks, clipping intersecting intervals to each window while comparing their complete original descriptors. This trades RAM for repeated traversal. Validate every window and all graph invariants before enabling reuse. Benchmark recovery time before raising the limit.

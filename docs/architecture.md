@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [First milestone](first-milestone.md) · [Block storage](block-storage.md) · [Object store](object-store.md) · [Operations console](management.md)
 
-Build an integrated storage system from the physical devices up. LeafStor will own the device binding and I/O contract, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The initial implementation uses SPDK bdev for I/O transport. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
+LeafStor is a Rust storage system built from the physical devices up. It owns the device binding and I/O contract, block mapping, volume management, data protection, the object service and the tools an operator uses to run them. The initial device backend uses ironspdk over SPDK bdev for I/O transport. The first proof is a single object that can be written to one block device and read back byte for byte after restart.
 
 This document describes the target. The [M1 contract](first-milestone.md) defines the initial deliverable. See [project progress](../PROGRESS.md) for what works today. Boxes describe responsibilities. They can share one process, one repository and one release.
 
@@ -48,9 +48,9 @@ The block service is a component in its own right. It must pass read, write, bou
 
 ### Replaceable I/O backends
 
-The object engine addresses a LeafStor volume in 4 KiB blocks. The block core translates each request to member byte offsets and lengths. An adapter implements [`struct ls_backend`](../include/leafstor/block.h) and translates the result into a LeafStor completion. Only the adapter and its application setup need to know which library performs the I/O.
+The object engine addresses a LeafStor volume in 4 KiB blocks. The block core translates each request to member byte offsets and lengths. An adapter implements the Rust [`Backend` trait](../src/block.rs) and returns LeafStor outcomes. Only the adapter and its application setup need to know which library performs the I/O.
 
-The C17 prototype on Ubuntu runs the same volume logic with a deterministic simulator and an SPDK bdev adapter for disposable files. [Decision 008](decisions/README.md#008--use-c-and-spdk-bdev-for-the-first-data-path) explains the initial SPDK choice. [Decision 009](decisions/README.md#009--keep-storage-backends-replaceable) defines what must stay independent of that choice.
+The Rust implementation on Ubuntu runs the same volume logic with a deterministic simulator, a file backend and an ironspdk adapter over SPDK bdev. The core crate forbids unsafe Rust and builds without SPDK. Native FFI and the private ABI bridge stay inside the [ironspdk adapter crate](../crates/leafstor-ironspdk). [Decision 008](decisions/README.md#008--use-rust-and-ironspdk-for-the-data-path) defines the implementation tools. [Decision 009](decisions/README.md#009--keep-storage-backends-replaceable) defines what must stay independent of them.
 
 ## Keep the two allocators separate
 
@@ -79,4 +79,4 @@ The object data path may continue during a UI or monitoring outage while its own
 - The initial deployment target is one host. A future multi-node design needs fencing, membership, a failure-domain model and a separate distributed commit protocol. RAID alone provides no node failover.
 - The first proposed redundant layout is a two-device mirror. Parity layouts require a separate write-hole recovery design and fault campaign.
 - The management API is authoritative for live state and jobs. Prometheus is proposed for metrics and alert evaluation. The Web console presents both sources with freshness information.
-- C17, Ubuntu Linux and SPDK bdev are selected for the first data path. Network transports, the user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.
+- Rust, Ubuntu Linux and ironspdk over SPDK bdev are selected for the data path. Network transports, the user interface framework, configuration store and packaging remain open. See the [roadmap](../ROADMAP.md) for the order in which those choices become necessary.

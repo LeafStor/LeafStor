@@ -2,11 +2,11 @@
 
 [Decision 010](decisions/010-object-space.md) · [Cost model](space-model.md) · [Evaluation protocol](evaluation.md) · [Object cases](verification.md)
 
-**Planned after M1.** These cases define experiments and pass conditions. The [M1 image run](validation/2026-12-12-object-round-trip.md) provides no benchmark or multi-extent evidence.
+**Planned after M1.** These cases define experiments and pass conditions. The [current Rust checks](../PROGRESS.md#current-checks) provide no benchmark or multi-extent evidence.
 
 ## Workload matrix
 
-Replay seeded synthetic histories on disposable images. Compare A and C with identical version 1 encoding, varying only allocation. Then freeze placement and compare C against the experimental C4 inline layout. Include B only with recoverable sparse mappings. Match exported capacity, durability, payloads, key order, operation sequence, concurrency, queue depth, CPU and total DRAM. Charge maintenance I/O, reserves, caches, reverse maps and recovery scratch to each candidate.
+Replay seeded synthetic histories on disposable images. Compare the [storage-design candidates](space-model.md): direct-or-tree layout A and staged hybrid C with identical version 1 encoding, varying only allocation. Then freeze placement and compare hybrid C against the experimental C4 inline layout. Include global virtual mapping B only with recoverable sparse mappings. Match exported capacity, durability, payloads, key order, operation sequence, concurrency, queue depth, CPU and total DRAM. Charge maintenance I/O, reserves, caches, reverse maps and recovery scratch to each candidate.
 
 | Axis | Trials |
 | --- | --- |

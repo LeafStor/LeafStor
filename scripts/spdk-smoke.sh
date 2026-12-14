@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-binary=${1:-"$repo_dir/build/leafstor-spdk-image"}
+binary=${1:-"$repo_dir/target/debug/leafstor-spdk-image"}
 if [[ $# -gt 1 || $(uname -s) != Linux || ! -x $binary ]]; then
     echo "Usage: bash scripts/spdk-smoke.sh [PATH_TO_BUILT_LINUX_BINARY]" >&2
     exit 2
@@ -64,7 +64,7 @@ try:
     if image.read_bytes() != baseline:
         raise RuntimeError("rejected identity/ownership changed the image")
 
-    # This model is independent of the C adapter and compares the WHOLE member.
+    # This model is independent of the adapter and compares the WHOLE member.
     expected_image = bytearray(baseline)
     expected_image[reserve:reserve + block] = bytes((i + 17) % 251 for i in range(block))
     last = size - block
@@ -75,7 +75,8 @@ try:
     run("verify")  # New process: no surviving SPDK/cache/volume state.
     if image.read_bytes() != expected_image:
         raise RuntimeError("read-only verification changed the image")
-    print("PASS: SPDK AIO image first/last block, range rejection, identity, busy lock,")
+    print(f"Backend executable: {binary}")
+    print("PASS: image first/last block, range rejection, identity, busy lock,")
     print("      flush + new-process reopen, and independent whole-member comparison.")
     print("This is an image/process-restart test, not hardware or power-loss acceptance.")
 except BaseException:

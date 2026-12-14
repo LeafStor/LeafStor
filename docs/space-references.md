@@ -50,7 +50,7 @@ F2FS separates writes by temperature. Its segment summaries identify owners, its
 
 The [SPDK FTL design](https://spdk.io/doc/ftl.html) combines a cached logical-to-physical map, sequential bands, reverse maps, validity tracking and spare capacity. Its recovery procedure uses sequence information and reverse mappings, including records for bands still open when power failed. Cleaning copies surviving blocks so the allocator can recycle entire bands.
 
-**LeafStor choice.** Evaluate a global mapping proposal with its dirty restart, cache misses and relocation reserve included. Enlarging the virtual address range cannot supply free destination blocks. Keep the object format independent of the SPDK bdev adapter. Compare host writes and, where measurable, device-internal writes separately when studying the interaction with SSD firmware.
+**LeafStor choice.** Evaluate a global mapping proposal with its dirty restart, cache misses and relocation reserve included. Enlarging the virtual address range cannot supply free destination blocks. Keep the object format independent of the ironspdk adapter and SPDK bdev. Compare host writes and, where measurable, device-internal writes separately when studying the interaction with SSD firmware.
 
 ### Device Mapper thin provisioning
 
