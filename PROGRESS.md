@@ -2,7 +2,9 @@
 
 [Home](README.md) · [Roadmap](ROADMAP.md) · [M1 requirements](docs/first-milestone.md) · [Development guide](docs/development.md)
 
-**M1 process-restart checks passed on Linux zram.** The [M1 record](docs/validation/2026-12-26-m1.md) maps M1-01 through M1-05 to the simulator, file images, ironspdk AIO and one authorized memory-backed block device. Physical-disk acceptance remains separate.
+**M1 process-restart checks now pass on a physical NVMe SSD.** The [SSD report](docs/validation/2026-12-26-ssd.md) records byte-for-byte recovery, five process-kill checkpoints and a matched XFS/fsync comparison. XFS had lower mean latency in 11 of 12 comparable workloads; LeafStor's 1 MiB direct GET was 2.7% lower in latency with higher CPU cost. Power-loss durability remains unverified. The earlier [M1 record](docs/validation/2026-12-26-m1.md) preserves the simulator, image and zram evidence separately.
+
+Development continues on `m2-object-operations`, named for [M2 · Object operations](ROADMAP.md). The branch starts with the Ubuntu/SSD validation and performance baseline recorded below. Multi-page trees, extent paths, range reads, HEAD, DELETE, LIST, bounded caching and safe reclamation remain implementation work; this baseline does not complete M2.
 
 ## First merge review
 
@@ -13,6 +15,9 @@ The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafS
 - [x] **Pass the key recovery tests.** Deterministic tests cover interrupted private writes, torn slots, both flush failures, corruption, cached roots across restart, cancellation and conservative reuse. The ironspdk test also exercises real pending AIO cancellation/drain, a competing writer and injected flush-completion failures.
 - [x] **Fence a stale writer and protect both roots.** The [ownership and recovery checks](docs/validation/2026-12-26-writer-fence.md) passed at `7f27735`. A rejected writer stayed fenced after a simulated handoff. Overwrites survived 19 space exhaustion cycles and a separate series of interrupted commits.
 - [x] **Exercise interrupted publication on a block device.** The [device run at `c54f42a`](docs/validation/2026-12-26-m1.md#device-run) checked five process kills and byte-for-byte recovery. The memory-backed device was removed after verification.
+- [x] **Repeat on a physical SSD.** The [authorized NVMe run](docs/validation/2026-12-26-ssd.md#correctness-and-recovery) passed original/replacement/empty/1 MiB recovery and all five process-kill checkpoints. Every benchmark trial passed fresh-process verification. This does not extend to host reboot or physical power loss.
+
+The [Ubuntu 22.04 host repeat at `72110d0`](docs/validation/2026-12-26-ubuntu.md) passed the portable fault tests and both file/ironspdk image suites, including byte-for-byte process restart and backend interchange. That main-branch run was image-only. The subsequent work, tested under the working branch name `ssd-validation` and now carried on `m2-object-operations`, added the [supervised raw-SSD path](docs/ssd-testing.md), passed its regression checks and completed physical-device acceptance. Recommend maintainer review of this acceptance/benchmark change for a PR into `main`, with M2 implementation and performance optimization remaining development work. No PR was opened or merged by this session.
 
 ## What works
 
@@ -22,23 +27,27 @@ The [block layer](src/block.rs) maps 4 KiB volume blocks onto one member, preser
 
 ## Current checks
 
-Revision `c54f42a` was tested with Rust 1.100.1 on Ubuntu 24.04.5 LTS under WSL2. The tests used synthetic data, disposable file images and one explicitly authorized 16 MiB zram device.
+The [main-branch validation](docs/validation/2026-12-26-ubuntu.md) tested `72110d0` with Rust 1.100.1 on Ubuntu 22.04.5 LTS, kernel 6.14.6, using synthetic data and disposable ext4 file images. The validation changes now on `m2-object-operations` repeated those regressions, added adapter-only raw binding and completed the [physical SSD run](docs/validation/2026-12-26-ssd.md). The portable core, format and commit protocol are unchanged. The zram evidence is from the earlier `c54f42a` run on Ubuntu 24.04.5 LTS under WSL2.
 
 | Check | Result |
 | --- | --- |
 | `cargo test --locked` and `cargo test --locked --release` | All 49 tests passed in each build across 20 block, 5 file, 5 format, 3 adversarial parser and 16 object/recovery cases. |
 | Recovery fault injection | All 2,048 subsets of eleven private block writes recovered the original value in the simulator. Fresh processes checked four [failed-flush image outcomes](tests/file/recovery.rs). |
-| Linux zram | A new 16 MiB device rejected a competing exclusive open. Fresh workers verified the original, replacement, empty and 1 MiB values. |
+| Linux zram (earlier WSL2 run) | A new 16 MiB device rejected a competing exclusive open. Fresh workers verified the original, replacement, empty and 1 MiB values. The worker built on the Ubuntu 22.04 host, but its supervisor was not run there. |
 | Rust formatting and Clippy | Formatting checked; portable and ironspdk targets passed Clippy with warnings denied. |
 | File backend | Block and object image tests passed, including independent whole-member/format checks, identity/lock rejection and corruption with no partial GET output. |
 | ironspdk 0.2.7 / SPDK v26.09 | The same image checks passed. The separately enabled AIO contract test passed cancellation/drain, descriptor lifetime, writer claim and injected first/final flush failures. |
 | Backend compatibility | The [two-way script](scripts/backend-compat.py) passed file ↔ ironspdk block/object reopening, replacement, empty/1 MiB values and incompatible binding rejection. No reformatting occurs during a handoff. |
+| Physical NVMe acceptance | Authorized 1 GiB partition; exclusive claim, direct AIO, five process kills, reserve checks and byte-for-byte fresh-process recovery passed. No power cycle occurred. |
+| SSD comparison | 40 measured candidate trials plus eight warm-ups passed verification. XFS won 11 of 12 comparable latency cases and used less process CPU throughout. [Data and interpretation](docs/validation/2026-12-26-ssd.md#performance-results). |
+| SSD runner safeguards | Eight Python tests passed; the completed hardware run exercised the strict resume path after the first attempt stopped on a detected device user. Three new Rust adapter/worker unit tests passed. |
 
-The SPDK image adapter and the separate zram harness require Linux. The zram run used the kernel block interface. It provides no evidence for physical power loss, media persistence, RAID, concurrent readers or performance.
+The SPDK adapter and separate zram harness require Linux. Physical testing used SPDK AIO through the Linux NVMe driver, not direct userspace NVMe. Power loss, RAID, concurrent readers, large namespaces and steady-state reclamation remain unverified.
 
 ## Current priorities
 
 - Keep the [deterministic histories](tests/object/history.rs) and single-device checks as regression tests. The subset sweep covers one direct replacement with whole private blocks.
 - Keep the storage backend boundary independent of ironspdk and SPDK.
 - [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work.
-- RAID, drive replacement and acceptance on a dedicated physical test disk remain separate work.
+- Profile and improve checksum, repeated leaf read/decode, allocation and adapter CPU costs using the [measured SSD baseline](docs/validation/2026-12-26-ssd.md#cpu-memory-and-observed-io-costs). Apply shared checksum improvements to both comparison candidates.
+- RAID, drive replacement, steady-state performance and physical power-loss acceptance remain separate work.

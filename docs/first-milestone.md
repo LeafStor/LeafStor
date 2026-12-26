@@ -4,7 +4,7 @@
 
 **Definition of done.** A local client creates a bucket, writes a known object, receives a durable success, stops the process, reopens the same exclusively owned disposable block device and reads exactly the original bytes. Repeat with a replacement, a crash and an interrupted publication. A simulator makes failures reproducible. An image-only demonstration does not complete M1.
 
-The [recorded M1 run](validation/2026-12-26-m1.md) exercises this trace across process restarts on a Linux zram block device. Its memory survives worker exit but is volatile. Physical-media durability and power loss require separate evidence.
+The [physical SSD run](validation/2026-12-26-ssd.md) now exercises this trace on a dedicated NVMe partition through SPDK AIO and the Linux NVMe driver. The earlier [zram run](validation/2026-12-26-m1.md) remains separate volatile-device evidence. Both test process restart while the host stays powered; physical power loss still requires separate evidence.
 
 ## Smallest useful implementation
 

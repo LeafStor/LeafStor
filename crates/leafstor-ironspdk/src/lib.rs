@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-//! SPDK AIO image backend. Library-specific handles never enter the block core.
+//! SPDK AIO backend. Library-specific handles never enter the block core.
+mod binding;
+use binding::Binding;
+pub use binding::RawClaim;
 use ironspdk::{DmaBuf, SpdkThread};
 use leafstor::{
     block::{Backend, BlockError, Geometry},
@@ -11,7 +14,6 @@ use std::{
     error::Error,
     ffi::c_void,
     future::poll_fn,
-    os::fd::AsRawFd,
     ptr::NonNull,
     rc::Rc,
     sync::atomic::{AtomicBool, Ordering},
@@ -54,7 +56,7 @@ unsafe extern "C" {
 struct Device {
     raw: NonNull<c_void>,
     healthy: Rc<Cell<bool>>,
-    fixture: Rc<Fixture>,
+    fixture: Rc<Binding>,
     owner: SpdkThread,
     pending: Cell<usize>,
     drain_waker: RefCell<Option<Waker>>,
@@ -85,12 +87,15 @@ pub struct IronSpdkBackend {
 }
 
 impl IronSpdkBackend {
-    fn open(fixture: Rc<Fixture>) -> Result<Self, BlockError> {
+    fn open(fixture: Rc<Binding>) -> Result<Self, BlockError> {
         if unsafe { ironspdk_sys::ffi::spdk_get_thread() }.is_null() {
             return Err(BlockError::Closed);
         }
         if !fixture.is_current() {
             return Err(BlockError::Identity);
+        }
+        if !fixture.ready() {
+            return Err(BlockError::Unsupported);
         }
         let healthy = Rc::new(Cell::new(true));
         let mut geometry = NativeGeometry::default();
@@ -118,7 +123,7 @@ impl IronSpdkBackend {
             pending: Cell::new(0),
             drain_waker: RefCell::new(None),
         });
-        if geometry.bytes != device.fixture.member_bytes
+        if geometry.bytes != device.fixture.bytes()
             || geometry.flush == 0
             || geometry.alignment == 0
             || !geometry.alignment.is_power_of_two()
@@ -130,8 +135,8 @@ impl IronSpdkBackend {
             logical_sector_bytes: geometry.logical,
             physical_sector_bytes: geometry.physical,
             buffer_alignment: 1,
-            max_transfer_bytes: 4096,
-            identity: device.fixture.identity,
+            max_transfer_bytes: device.fixture.max_transfer(),
+            identity: device.fixture.identity(),
             supports_flush: true,
             exclusively_owned: true,
         };
@@ -334,12 +339,12 @@ impl Backend for IronSpdkBackend {
     }
 }
 
-type RunResult = Result<Vec<u8>, Box<dyn Error>>;
+pub type RunResult = Result<Vec<u8>, Box<dyn Error>>;
 static APPLICATION_STARTED: AtomicBool = AtomicBool::new(false);
 type JobFuture = std::pin::Pin<Box<dyn std::future::Future<Output = RunResult>>>;
 type Job = Box<dyn FnOnce(IronSpdkBackend) -> JobFuture>;
 struct Startup {
-    fixture: Rc<Fixture>,
+    fixture: Rc<Binding>,
     job: Job,
     result: Rc<RefCell<Option<RunResult>>>,
     started: Rc<Cell<bool>>,
@@ -348,7 +353,7 @@ struct Startup {
 extern "C" fn start(context: *mut c_void) {
     let startup = unsafe { &*(context.cast::<Startup>()) };
     startup.started.set(true);
-    let rc = unsafe { leaf_aio_create(startup.fixture.file.as_raw_fd(), ready, context) };
+    let rc = unsafe { leaf_aio_create(startup.fixture.fd(), ready, context) };
     if rc != 0 {
         let startup = unsafe { Box::from_raw(context.cast::<Startup>()) };
         *startup.result.borrow_mut() = Some(Err(format!("AIO create/examine failed: {rc}").into()));
@@ -383,7 +388,25 @@ pub fn run(fixture: Fixture, command: Command) -> RunResult {
     )
 }
 
-fn run_job(fixture: Fixture, job: Job) -> RunResult {
+/// Run a lab job on an inherited block claim. Jobs must drain before returning.
+pub fn run_raw<F, Fut>(claim: RawClaim, job: F) -> RunResult
+where
+    F: FnOnce(IronSpdkBackend) -> Fut + 'static,
+    Fut: std::future::Future<Output = RunResult> + 'static,
+{
+    run_job(claim, Box::new(move |backend| Box::pin(job(backend))))
+}
+
+/// Exercise the identical lab job with an existing guarded disposable image.
+pub fn run_image_job<F, Fut>(fixture: Fixture, job: F) -> RunResult
+where
+    F: FnOnce(IronSpdkBackend) -> Fut + 'static,
+    Fut: std::future::Future<Output = RunResult> + 'static,
+{
+    run_job(fixture, Box::new(move |backend| Box::pin(job(backend))))
+}
+
+fn run_job(fixture: impl Into<Binding>, job: Job) -> RunResult {
     // SPDK application state and ironspdk's registry are process-global.
     // Reinitialization is intentionally unsupported, including after failure.
     if APPLICATION_STARTED
@@ -395,7 +418,7 @@ fn run_job(fixture: Fixture, job: Job) -> RunResult {
     let result = Rc::new(RefCell::new(None));
     let started = Rc::new(Cell::new(false));
     let context = Box::into_raw(Box::new(Startup {
-        fixture: Rc::new(fixture),
+        fixture: Rc::new(fixture.into()),
         job,
         result: result.clone(),
         started: started.clone(),
