@@ -6,7 +6,7 @@
 
 ## First merge review
 
-The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafStor/pull/1) at `613560c`. The current implementation is ready for a maintainer merge review based on the checks below. Opening or merging a PR remains the maintainer's decision.
+The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafStor/pull/1) at `613560c`. The following checks track the original merge criteria and the subsequent M1 recovery tests.
 
 - [x] **Write the first object.** The [object tests](tests/object.rs) verify that publication and success follow both commit flushes.
 - [x] **Read it back after restart.** The [image test](scripts/object-smoke.sh) independently verifies original, replacement, empty and 1 MiB values in fresh processes on both file and ironspdk backends.
@@ -22,7 +22,7 @@ The [block layer](src/block.rs) maps 4 KiB volume blocks onto one member, preser
 
 ## Current checks
 
-Verified with Rust 1.100.1 on Ubuntu 24.04.5 LTS under WSL2, using synthetic data and disposable regular files.
+Revision `c54f42a` was tested with Rust 1.100.1 on Ubuntu 24.04.5 LTS under WSL2. The tests used synthetic data, disposable file images and one explicitly authorized 16 MiB zram device.
 
 | Check | Result |
 | --- | --- |

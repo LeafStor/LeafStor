@@ -8,7 +8,15 @@
 
 This protocol publishes object state within one [logical volume](block-storage.md). It assumes the block layer has established the correct volume identity, exclusive ownership, stable mapping and valid protection policy. Validate the expected volume ID against the opened binding. A valid object checksum cannot make a stale array member authoritative. Never assemble a mirror by independently choosing whichever member has the largest object generation.
 
-M1 uses these same commit barriers with serialized Rust async operations and rebuilds allocation on reopen. Dropping an operation while it awaits I/O stops further admission on that store; it does not cancel accepted native I/O or establish whether a mutation committed. Drain the accepted work and recover through a fresh volume binding before serving new requests. Concurrent pins and live reclamation below are part of M2.
+M1 serializes operations and rebuilds allocation on reopen. Dropping an operation while it awaits I/O stops further admission on that store. Accepted native I/O may still complete, and a mutation may already have committed. Concurrent pins and live reclamation below are part of M2.
+
+### Recovering after a lost binding
+
+If object admission observes a lost claim, an unhealthy backend or changed geometry, it fences the volume even when the request needs no I/O. The object call returns `Closed`. Restoring the path or claim cannot revive that store. The backend must still maintain exclusivity between checks.
+
+In the [ownership regression](validation/2026-12-26-writer-fence.md), writer A observes a lost claim during GET at generation 3. Writer B then adds a key at generation 4. A still has the generation 3 allocation map, so a PUT through A could overwrite blocks protecting B's key. The fence rejects that PUT before any submission.
+
+After a fence or cancellation, drain accepted I/O, close the old handle and obtain a fresh, verified exclusive binding. Reopen the volume and reconstruct the protected runs from the surviving roots before serving requests. If publication returned `Unknown`, check the recovered value before deciding whether to retry. A later `Closed` response says nothing about the earlier mutation's outcome.
 
 ## Failure model
 
