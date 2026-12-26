@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+#[path = "object/history.rs"]
+mod history;
+
 use leafstor::ObjectError as E;
 use leafstor::block::{MEMBER_RESERVE_BYTES, Volume, VolumeState};
 use leafstor::executor::block_on;
