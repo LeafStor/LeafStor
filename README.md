@@ -8,7 +8,9 @@ I want to build the block layer, manage disks and volumes, protect data with RAI
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
 
-The Rust engine stores keys, metadata and payloads directly in a LeafStor block volume. A new process can reopen the volume and GET the original bytes. The [Ubuntu image test](docs/development.md#object-image-test) uses an ironspdk adapter over SPDK AIO to supply a disposable block member. The core also runs with a deterministic simulator and a file backend, without SPDK. The object engine uses no per-object files or host directory index. Raw-device acceptance is pending.
+The Rust engine stores keys, metadata and payloads directly in a LeafStor block volume. The [M1 process-restart test](docs/validation/2026-12-26-m1.md) recovered exact object bytes on an exclusively claimed Linux zram block device after five process kills. This device lives in memory. Physical-disk acceptance and power-loss durability remain unverified.
+
+The [Ubuntu image test](docs/development.md#object-image-test) uses an ironspdk adapter over SPDK AIO to supply a disposable block member. The core also runs with a deterministic simulator and a file backend, without SPDK. The object engine uses no per-object files or host directory index.
 
 See [project progress](PROGRESS.md) for the [first merge checklist](PROGRESS.md#first-merge-review) and [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) for the replaceable I/O backend contract.
 

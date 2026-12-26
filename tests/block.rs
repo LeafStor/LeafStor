@@ -416,6 +416,20 @@ fn cancellation_before_poll_has_not_submitted() {
 }
 
 #[test]
+fn lost_exclusive_claim_fences_even_after_the_flag_recovers() {
+    let (mut volume, device) = fixture();
+    device.borrow_mut().geometry.exclusively_owned = false;
+    assert_eq!(
+        block_on(volume.write(0, 1, &[0x51; BLOCK])),
+        Err(BlockError::Fenced)
+    );
+    device.borrow_mut().geometry.exclusively_owned = true;
+    assert_eq!(block_on(volume.flush()), Err(BlockError::Fenced));
+    assert_eq!(volume.state(), VolumeState::Fenced);
+    assert_eq!(device.borrow().submissions, 0);
+}
+
+#[test]
 fn changed_identity_and_closed_volume_reject_without_io() {
     let (mut volume, device) = fixture();
     device.borrow_mut().geometry.identity[0] ^= 1;

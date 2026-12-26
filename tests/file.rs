@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 #![cfg(unix)]
+#[path = "file/recovery.rs"]
+mod recovery;
+
 use leafstor::{
-    block::{Backend, BlockError},
+    ObjectError,
+    block::{Backend, BlockError, Volume, VolumeState},
     executor::block_on,
     file::{FileBackend, Fixture},
+    object::Store,
 };
 use std::{
     fs::{File, OpenOptions},
@@ -19,6 +24,7 @@ struct TestImage {
     manifest: PathBuf,
 }
 const ID: &str = "01010101010101010101010101010101";
+const UUID: &str = "02020202020202020202020202020202";
 impl TestImage {
     fn new() -> Self {
         let mut salt = [0; 8];
@@ -67,6 +73,31 @@ impl TestImage {
             ID,
             None,
         )
+    }
+    fn object() -> Self {
+        let fixture = Self::new();
+        let stat = std::fs::metadata(&fixture.image).unwrap();
+        std::fs::write(
+            &fixture.manifest,
+            format!(
+                "LEAFSTOR-OBJECT-1 {} {} {} {ID} {UUID}\n",
+                stat.dev(),
+                stat.ino(),
+                stat.len()
+            ),
+        )
+        .unwrap();
+        fixture
+    }
+    fn object_backend(&self) -> FileBackend {
+        let file = Fixture::bind(
+            self.image.to_str().unwrap(),
+            self.manifest.to_str().unwrap(),
+            ID,
+            Some(UUID),
+        )
+        .unwrap();
+        FileBackend::new(Rc::new(file))
     }
 }
 impl Drop for TestImage {
@@ -138,4 +169,35 @@ fn path_rebinding_fences_before_write() {
             .iter()
             .all(|b| *b == 0)
     );
+}
+
+#[test]
+fn restoring_the_image_path_does_not_reactivate_a_stale_store() {
+    let fixture = TestImage::object();
+    let bind = || {
+        let volume = Volume::open(fixture.object_backend(), [1; 16]).unwrap();
+        Store::new(volume, [2; 16]).unwrap()
+    };
+    let mut store = bind();
+    block_on(store.initialize()).unwrap();
+    block_on(store.create_bucket("lab")).unwrap();
+    block_on(store.put("lab", b"k", b"original")).unwrap();
+
+    let moved = fixture.root.join("moved");
+    std::fs::rename(&fixture.image, &moved).unwrap();
+    assert_eq!(block_on(store.get("lab", b"k")), Err(ObjectError::Closed));
+    std::fs::rename(&moved, &fixture.image).unwrap();
+    assert!(store.volume().backend().is_healthy());
+    assert_eq!(store.volume().state(), VolumeState::Fenced);
+    assert_eq!(
+        block_on(store.put("lab", b"k", b"stale")),
+        Err(ObjectError::Closed)
+    );
+    block_on(store.volume_mut().close()).unwrap();
+    drop(store);
+
+    let mut recovered = bind();
+    block_on(recovered.open()).unwrap();
+    assert_eq!(recovered.generation(), 3);
+    assert_eq!(block_on(recovered.get("lab", b"k")).unwrap(), b"original");
 }

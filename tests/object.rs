@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+#[path = "object/history.rs"]
+mod history;
+
 use leafstor::ObjectError as E;
 use leafstor::block::{MEMBER_RESERVE_BYTES, Volume, VolumeState};
 use leafstor::executor::block_on;
@@ -380,6 +383,96 @@ fn flush_and_slot_failures_fence_and_preserve_recovery_outcomes() {
 }
 
 #[test]
+fn every_private_block_persistence_subset_keeps_the_old_root_until_publication() {
+    let (mut store, device) = seed();
+    let first_commit_flush = successful_update_trace()
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.operation == Operation::Flush)
+        .nth(1) // The first barrier stabilizes this reopened volume.
+        .unwrap()
+        .0
+        + 1;
+    device
+        .borrow_mut()
+        .fault_at(first_commit_flush, Fault::FlushPrefix(0));
+    assert_eq!(
+        block_on(store.put_with_metadata("lab", KEY, &replacement(), 4, [4; 16])),
+        Err(E::Io)
+    );
+    assert_eq!(store.volume().state(), VolumeState::Fenced);
+    drop(store);
+
+    // A failed flush can leave any subset of the completed, disjoint 4 KiB
+    // writes stable, including metadata without its payload. Preserve all other
+    // bytes from the generation-3 member, including the two original slots.
+    let (offsets, before, after) = {
+        let d = device.borrow();
+        let mut offsets = Vec::new();
+        for t in d.trace.iter().filter(|t| t.operation == Operation::Write) {
+            assert_eq!(t.length, BLOCK as u64);
+            let offset = t.offset as usize;
+            assert!(offset >= RESERVE + 4 * BLOCK && offset.is_multiple_of(BLOCK));
+            assert!(!offsets.contains(&offset));
+            offsets.push(offset);
+        }
+        assert_eq!(offsets.len(), 3 + 4 + 4); // payload, leaf, catalog
+        (offsets, d.durable_bytes.clone(), d.volatile_bytes.clone())
+    };
+    let expected = original();
+    for mask in 0..(1usize << offsets.len()) {
+        {
+            let mut d = device.borrow_mut();
+            for (bit, &offset) in offsets.iter().enumerate() {
+                let source = if mask & (1 << bit) == 0 {
+                    &before
+                } else {
+                    &after
+                };
+                d.durable_bytes[offset..offset + BLOCK]
+                    .copy_from_slice(&source[offset..offset + BLOCK]);
+            }
+            d.crash();
+            d.reset_trace();
+        }
+        let mut recovered = bind(&device, UUID);
+        assert_eq!(block_on(recovered.open()), Ok(()), "mask {mask:#05x}");
+        assert_eq!(recovered.generation(), 3, "mask {mask:#05x}");
+        assert!(!recovered.read_only());
+        assert!(
+            block_on(recovered.get("lab", KEY)).unwrap() == expected,
+            "mask {mask:#05x}"
+        );
+        assert!(
+            device
+                .borrow()
+                .trace
+                .iter()
+                .all(|t| t.operation == Operation::Read)
+        );
+    }
+
+    // The final mask persisted every private block. First fit should reclaim
+    // exactly those abandoned runs for a distinct, equally sized replacement.
+    let mut store = bind(&device, UUID);
+    block_on(store.open()).unwrap();
+    device.borrow_mut().reset_trace();
+    let next = vec![0x59; 8193];
+    block_on(store.put_with_metadata("lab", KEY, &next, 5, [5; 16])).unwrap();
+    let reused: Vec<_> = device
+        .borrow()
+        .trace
+        .iter()
+        .filter(|t| t.operation == Operation::Write && t.offset as usize >= RESERVE + 4 * BLOCK)
+        .map(|t| t.offset as usize)
+        .collect();
+    assert_eq!(reused, offsets);
+    let mut recovered = reopen(store, &device, true);
+    assert_eq!(recovered.generation(), 4);
+    assert_eq!(block_on(recovered.get("lab", KEY)).unwrap(), next);
+}
+
+#[test]
 fn warm_reopen_stabilizes_cached_roots_before_reuse() {
     let trace = successful_update_trace();
     let final_flush = trace
@@ -625,4 +718,61 @@ fn conservative_retirement_exhausts_then_reopen_reclaims_and_generation_never_wr
     assert_eq!(block_on(store.get("lab", KEY)).unwrap(), b"reclaimed");
     assert_eq!(block_on(store.put("lab", KEY, b"wrap")), Err(E::Full));
     assert_eq!(writes(&device), 0);
+}
+
+#[test]
+fn ownership_loss_observed_by_put_fences_the_binding() {
+    let (mut store, device) = seed();
+    device.borrow_mut().geometry.exclusively_owned = false;
+    assert_eq!(block_on(store.put("lab", KEY, b"denied")), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+    assert_eq!(store.volume().state(), VolumeState::Fenced);
+
+    // A valid-looking snapshot cannot restore a revoked handle's authority.
+    device.borrow_mut().geometry.exclusively_owned = true;
+    assert_eq!(block_on(store.put("lab", KEY, b"stale")), Err(E::Closed));
+    assert_eq!(block_on(store.get("lab", KEY)), Err(E::Closed));
+    assert_eq!(block_on(store.create_bucket("new")), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+    block_on(store.volume_mut().close()).unwrap();
+    let mut fresh = reopen(store, &device, true);
+    assert_eq!(block_on(fresh.get("lab", KEY)).unwrap(), original());
+    block_on(fresh.put("lab", KEY, &replacement())).unwrap();
+    assert_eq!(fresh.generation(), 4);
+}
+
+#[test]
+fn ownership_loss_observed_by_get_protects_the_next_writers_commit() {
+    let (mut old, device) = seed();
+    assert_eq!(old.generation(), 3);
+    device.borrow_mut().geometry.exclusively_owned = false;
+    assert_eq!(block_on(old.get("lab", KEY)), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+
+    // Simulate a serial handoff. No pending request or overlapping writer I/O.
+    device.borrow_mut().geometry.exclusively_owned = true;
+    let mut next = bind(&device, UUID);
+    block_on(next.open()).unwrap();
+    block_on(next.put("lab", b"other", b"confirmed")).unwrap();
+    assert_eq!(next.generation(), 4);
+    block_on(next.volume_mut().close()).unwrap();
+    let mut check = reopen(next, &device, false);
+    assert_eq!(block_on(check.get("lab", b"other")).unwrap(), b"confirmed");
+    block_on(check.volume_mut().close()).unwrap();
+    drop(check);
+
+    device.borrow_mut().reset_trace();
+    let stale = block_on(old.put("lab", KEY, b"late"));
+    let submitted = device.borrow().submissions;
+    block_on(old.volume_mut().close()).unwrap();
+    let mut recovered = reopen(old, &device, true);
+    assert_eq!(recovered.generation(), 4);
+    assert_eq!(
+        block_on(recovered.get("lab", b"other")),
+        Ok(b"confirmed".to_vec()),
+        "acknowledged key disappeared after stale PUT {stale:?}, submissions={submitted}"
+    );
+    assert_eq!(block_on(recovered.get("lab", KEY)).unwrap(), original());
+    assert_eq!(stale, Err(E::Closed));
+    assert_eq!(submitted, 0);
 }

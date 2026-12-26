@@ -4,14 +4,14 @@
 
 These cases are proposed tests. Each needs an independent oracle, a reproducible initial state and a failure trace. Keep M1 focused on the single-device tests. Run the later cases when the corresponding interfaces exist.
 
-The current [Rust block tests and image harnesses](development.md) exercise selected single-device behaviors from B01 and B02 through the simulator, file and ironspdk backends. Report the individual checks and backend actually run; their existence does not mark either whole system case or M1 as complete.
+The [Rust block tests and image harnesses](development.md) exercise selected single-device behaviors from B01 and B02. The [M1 exit record](validation/2026-12-26-m1.md#exit-checks) lists the checks that ran and which backend supplied each result.
 
 ## Volume and protection
 
 | ID | Inject or arrange | Required outcome |
 | --- | --- | --- |
 | B01 | Write the first and last volume blocks, then request one block beyond the end and an overflowing range. | Correct translation, rejection of invalid ranges and no write to the member reserve or outside the volume. |
-| B02 | Reuse a device path for a different identity, simulate a short transfer and fail flush independently. | No access using stale identity. No partial request becomes successful. Uncertain persistence fences writes. |
+| B02 | Reuse a device path for a different identity. Restore a claim after GET observes its loss. Separately simulate a short transfer and a failed flush. | No access using stale identity. The old store stays fenced and submits no I/O after the claim returns. No partial request becomes successful. Uncertain persistence fences writes. |
 | B03 | Attach two ranges to a volume and write across the join. Attempt an overlapping pool allocation and a stale-handle write. | Correct fragment placement and flush coverage. Reject overlap and stale epoch before mutation. |
 | B04 | Reclaim a deleted object and separately inspect pool accounting. | Free bytes change within the volume after reader-safe reuse. Thick pool reservation is unchanged. |
 | B05 | In a future [offline range move](block-storage.md#coarse-volume-placement), cut during copy, destination flush, map publication and old-range retirement. Retry with an old handle. | Import the verified old or new mapping or fence. Reject stale writes, preserve both destinations while uncertain and keep every object locator unchanged. |
@@ -30,7 +30,9 @@ Use these checks to evaluate [decision 009](decisions/README.md#009--keep-storag
 3. **Reopen across backends.** On a blank disposable whole-member image, write distinct patterns to the first and last volume blocks through backend A. Wait for both writes to complete, then flush and wait for success. Drain, close and release ownership. In a fresh process, use backend B to verify the same member identity, geometry, mapping and exclusive ownership. Reopen without formatting and read back both blocks. Independently compare the entire image with the expected bytes, including the untouched 4 MiB reserve. Repeat with the backends reversed and fresh patterns.
 4. **Reject incompatible bindings.** Try a mismatched identity, a competing writer and a backend without the required flush guarantee. Each attempt must leave the image unchanged.
 
-Use the file and ironspdk AIO backends with `python3 scripts/backend-compat.py A B`, supplying the two image binary paths. Repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding. Image interoperability alone cannot establish physical power-loss behavior; see [project progress](../PROGRESS.md) for completed checks.
+Use the file and ironspdk AIO backends with `python3 scripts/backend-compat.py A B`, supplying the two image binary paths. Repeat the [object round trip](first-milestone.md#demonstration-trace) across adapters and verify the volume UUID, committed generation, key, checksum and bytes. Check that the [first flush after reopen](recovery.md#first-write-after-reopen) stabilizes cached writes from the previous binding.
+
+The [ownership regression](validation/2026-12-26-writer-fence.md) used the simulator for the writer handoff and the file backend for path restoration. The [interchange run](validation/2026-12-26-m1.md#reproduction) covered file and ironspdk AIO in both directions. The [zram run](validation/2026-12-26-m1.md#device-run) checked process restart independently. Physical-media acceptance and power-loss testing remain open.
 
 ## Management and monitoring
 
