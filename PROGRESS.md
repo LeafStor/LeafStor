@@ -11,6 +11,7 @@ The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafS
 - [x] **Write the first object.** The [object tests](tests/object.rs) verify that publication and success follow both commit flushes.
 - [x] **Read it back after restart.** The [image test](scripts/object-smoke.sh) independently verifies original, replacement, empty and 1 MiB values in fresh processes on both file and ironspdk backends.
 - [x] **Pass the key recovery tests.** Deterministic tests cover interrupted private writes, torn slots, both flush failures, corruption, cached roots across restart, cancellation and conservative reuse. The ironspdk test also exercises real pending AIO cancellation/drain, a competing writer and injected flush-completion failures.
+- [x] **Fence a stale writer and protect both roots.** The [ownership and recovery checks](docs/validation/2026-12-26-writer-fence.md) passed at `7f27735`. A rejected writer stayed fenced after a simulated handoff. Overwrites survived 19 space exhaustion cycles and a separate series of interrupted commits.
 
 Full M1 acceptance still requires an authorized disposable block device and further fault coverage. Process restart and simulated persistence loss do not establish physical power-loss survival.
 
@@ -26,7 +27,7 @@ Verified with Rust 1.100.1 on Ubuntu 24.04.5 LTS under WSL2, using synthetic dat
 
 | Check | Result |
 | --- | --- |
-| `cargo test --locked` | 41 tests passed: 19 block, 3 file binding, 5 format, 3 adversarial parser and 11 object/recovery tests. |
+| `cargo test --locked` | All 46 tests passed across 19 block, 4 file binding, 5 format, 3 adversarial parser and 15 object/recovery cases. |
 | Rust formatting and Clippy | Formatting checked; portable and ironspdk targets passed Clippy with warnings denied. |
 | File backend | Block and object image tests passed, including independent whole-member/format checks, identity/lock rejection and corruption with no partial GET output. |
 | ironspdk 0.2.7 / SPDK v26.09 | The same image checks passed. The separately enabled AIO contract test passed cancellation/drain, descriptor lifetime, writer claim and injected first/final flush failures. |
@@ -36,7 +37,7 @@ The SPDK adapter remains Linux-only. No raw-device, physical-power-loss, RAID or
 
 ## Current priorities
 
-- Continue object fault coverage across longer overwrite/reopen sequences.
+- Extend the [deterministic histories](tests/object/history.rs) to additional failure orderings, including reordered private writes. Keep device acceptance separate.
 - Keep the storage backend boundary independent of ironspdk and SPDK.
 - [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work.
 - RAID, drive replacement and raw-device acceptance remain separate work.

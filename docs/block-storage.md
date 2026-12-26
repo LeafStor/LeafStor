@@ -29,7 +29,9 @@ The [block implementation](development.md) serializes operations on one owner th
 
 The implementation rejects unsupported geometry or barriers and fences admission after uncertain I/O or cancellation while awaiting a backend operation. Dropping a future does not undo an accepted write. `close().await` stops admission and drains accepted work before resources can be released; close never implies flush. The file harness checks a separate fixture manifest and holds the backing inode open with an advisory lock. This establishes cooperative ownership of a disposable test image, not exclusive ownership of a raw device against the kernel or unrelated programs. A bdev name or UUID alone does not establish backing-device identity.
 
-The [object engine](object-store.md) uses this API for initialization, catalog publication and recovery. Its [first write after reopen](recovery.md#first-write-after-reopen) requires a flush that can stabilize writes visible from a prior binding to the same member. SPDK Blobstore, lvol and RAID remain outside this adapter.
+The [object engine](object-store.md) checks the volume binding at request admission, even for a GET that will issue no I/O. If admission detects lost ownership, changed geometry or an unhealthy backend, the volume stays fenced. Restoring the path or ownership flag cannot revive that handle. Drain and close it, establish a fresh exclusive binding and recover the store. A status query alone cannot establish continuous ownership between checks.
+
+The [first write after reopen](recovery.md#first-write-after-reopen) requires a flush that can stabilize writes visible from a prior binding to the same member. SPDK Blobstore, lvol and RAID remain outside this adapter.
 
 ## Worked address translation
 
