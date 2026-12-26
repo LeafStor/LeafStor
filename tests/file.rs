@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #![cfg(unix)]
+#[path = "file/recovery.rs"]
+mod recovery;
+
 use leafstor::{
     ObjectError,
     block::{Backend, BlockError, Volume, VolumeState},
@@ -21,6 +24,7 @@ struct TestImage {
     manifest: PathBuf,
 }
 const ID: &str = "01010101010101010101010101010101";
+const UUID: &str = "02020202020202020202020202020202";
 impl TestImage {
     fn new() -> Self {
         let mut salt = [0; 8];
@@ -69,6 +73,31 @@ impl TestImage {
             ID,
             None,
         )
+    }
+    fn object() -> Self {
+        let fixture = Self::new();
+        let stat = std::fs::metadata(&fixture.image).unwrap();
+        std::fs::write(
+            &fixture.manifest,
+            format!(
+                "LEAFSTOR-OBJECT-1 {} {} {} {ID} {UUID}\n",
+                stat.dev(),
+                stat.ino(),
+                stat.len()
+            ),
+        )
+        .unwrap();
+        fixture
+    }
+    fn object_backend(&self) -> FileBackend {
+        let file = Fixture::bind(
+            self.image.to_str().unwrap(),
+            self.manifest.to_str().unwrap(),
+            ID,
+            Some(UUID),
+        )
+        .unwrap();
+        FileBackend::new(Rc::new(file))
     }
 }
 impl Drop for TestImage {
@@ -144,28 +173,9 @@ fn path_rebinding_fences_before_write() {
 
 #[test]
 fn restoring_the_image_path_does_not_reactivate_a_stale_store() {
-    let fixture = TestImage::new();
-    let stat = std::fs::metadata(&fixture.image).unwrap();
-    let uuid = "02020202020202020202020202020202";
-    std::fs::write(
-        &fixture.manifest,
-        format!(
-            "LEAFSTOR-OBJECT-1 {} {} {} {ID} {uuid}\n",
-            stat.dev(),
-            stat.ino(),
-            stat.len()
-        ),
-    )
-    .unwrap();
+    let fixture = TestImage::object();
     let bind = || {
-        let file = Fixture::bind(
-            fixture.image.to_str().unwrap(),
-            fixture.manifest.to_str().unwrap(),
-            ID,
-            Some(uuid),
-        )
-        .unwrap();
-        let volume = Volume::open(FileBackend::new(Rc::new(file)), [1; 16]).unwrap();
+        let volume = Volume::open(fixture.object_backend(), [1; 16]).unwrap();
         Store::new(volume, [2; 16]).unwrap()
     };
     let mut store = bind();
