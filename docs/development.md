@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Block contract](block-storage.md) · [M1](first-milestone.md) · [Decision 008](decisions/README.md#008--use-rust-and-ironspdk-for-the-data-path)
 
-Build and test the Rust block and object layers on Ubuntu 24.04 LTS. The repository pins Rust **1.100.1** in [rust-toolchain.toml](../rust-toolchain.toml) and dependencies in [Cargo.lock](../Cargo.lock). Run the simulator first, then the disposable image harnesses. See [project progress](../PROGRESS.md) for results and remaining M1 work.
+Build and test the Rust block and object layers on Ubuntu 24.04 LTS. The repository pins Rust **1.100.1** in [rust-toolchain.toml](../rust-toolchain.toml) and dependencies in [Cargo.lock](../Cargo.lock). Run the simulator first, then the disposable image harnesses. See [project progress](../PROGRESS.md) for results and verification limits.
 
 ## Layout and interfaces
 
@@ -100,6 +100,23 @@ Both IDs are 16 random bytes encoded as 32 lowercase hex digits. The object mani
 
 The [`Store` API](../src/object.rs) takes a verified, exclusively assigned volume and expected UUID. Await `initialize()` or `open()` once, then await each operation in sequence. Values are buffered up to 1 MiB; one root leaf per bucket limits key count by encoded size. OPEN validates every surviving catalog/leaf and performs no writes. GET exposes bytes only after payload verification. A canceled operation or unknown commit outcome requires a fresh binding and recovery before deciding whether to retry. Closing the volume drains I/O but does not flush.
 
+## Disposable zram process test
+
+The optional [supervisor](../scripts/m1-zram.py) creates one new 16 MiB [zram device](https://docs.kernel.org/admin-guide/blockdev/zram.html#add-remove-zram-devices) on 64-bit Linux. It takes no device path. Run only with explicit authorization for that fresh memory-backed device on a test host. This is separate from the unprivileged Cargo and SPDK image suites.
+
+Build the [worker](../examples/m1-zram.rs) as an ordinary user. Review the supervisor before using root. The Linux host needs Python 3, the zram control interface or its loadable module, and the disk sequence ioctl. The tested environment used x86-64 Ubuntu under WSL2.
+
+```sh
+export CARGO_TARGET_DIR="$HOME/.cache/leafstor/writer-fence-target"
+cargo build --locked --example m1-zram
+worker="$CARGO_TARGET_DIR/debug/examples/m1-zram"
+sudo /usr/bin/python3 -I -B -u scripts/m1-zram.py --new-16m-zram "$worker"
+```
+
+The supervisor loads zram with zero preallocated devices if needed and reads `hot_add` once. It checks the new device's identity, size, mounts, swap, holders and backing state. It requires a blank device and confirms a second [exclusive open](https://man7.org/linux/man-pages/man2/open.2.html) fails. Each operation gets a fresh exclusive descriptor. The worker runs under the build owner's unprivileged UID and uses the LeafStor backend interface. The supervisor checks the reserved 4 MiB after each operation and removes its device after verifying the instance again. An identity mismatch stops the run. Inspect any cleanup failure before proceeding.
+
+The five intentional worker kills exercise process restart while Linux continues running. The [recorded results](validation/2026-12-26-m1.md) distinguish this from the file injector's simulated persistence loss. Never use this harness for physical disks.
+
 ## Recording evidence
 
 Report the revision, toolchain, backend and native dependency versions, filesystem, commands and results. Use the [backend compatibility checks](system-verification.md#backend-compatibility) for each adapter and distinguish these results:
@@ -108,7 +125,8 @@ Report the revision, toolchain, backend and native dependency versions, filesyst
 | --- | --- | --- |
 | Core and simulator tests | Exercised block, format and recovery rules hold under selected outcomes | Actual SPDK behavior or hardware durability |
 | File image checks | Fresh processes recover synthetic data through the file backend | SPDK behavior or physical power-loss survival |
+| Linux zram | Kernel block I/O, exclusive claim and independent-process restart on a memory-backed device | Physical-media persistence, device power loss or SPDK device I/O |
 | SPDK image/native checks | Exercised adapter operations, ownership and native completions on disposable images | Raw-device acceptance or the complete M1 gate |
 | Backend interchange | Each tested adapter reopens the other's image without format conversion | Every failure ordering or hardware persistence |
 
-See the [M1 exit criteria](first-milestone.md#exit-evidence) for the remaining device and fault requirements.
+Compare the [M1 exit criteria](first-milestone.md#exit-evidence) with the [recorded results](validation/2026-12-26-m1.md#exit-checks).
