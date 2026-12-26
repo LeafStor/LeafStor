@@ -626,3 +626,60 @@ fn conservative_retirement_exhausts_then_reopen_reclaims_and_generation_never_wr
     assert_eq!(block_on(store.put("lab", KEY, b"wrap")), Err(E::Full));
     assert_eq!(writes(&device), 0);
 }
+
+#[test]
+fn ownership_loss_observed_by_put_fences_the_binding() {
+    let (mut store, device) = seed();
+    device.borrow_mut().geometry.exclusively_owned = false;
+    assert_eq!(block_on(store.put("lab", KEY, b"denied")), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+    assert_eq!(store.volume().state(), VolumeState::Fenced);
+
+    // A valid-looking snapshot cannot restore a revoked handle's authority.
+    device.borrow_mut().geometry.exclusively_owned = true;
+    assert_eq!(block_on(store.put("lab", KEY, b"stale")), Err(E::Closed));
+    assert_eq!(block_on(store.get("lab", KEY)), Err(E::Closed));
+    assert_eq!(block_on(store.create_bucket("new")), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+    block_on(store.volume_mut().close()).unwrap();
+    let mut fresh = reopen(store, &device, true);
+    assert_eq!(block_on(fresh.get("lab", KEY)).unwrap(), original());
+    block_on(fresh.put("lab", KEY, &replacement())).unwrap();
+    assert_eq!(fresh.generation(), 4);
+}
+
+#[test]
+fn ownership_loss_observed_by_get_protects_the_next_writers_commit() {
+    let (mut old, device) = seed();
+    assert_eq!(old.generation(), 3);
+    device.borrow_mut().geometry.exclusively_owned = false;
+    assert_eq!(block_on(old.get("lab", KEY)), Err(E::Closed));
+    assert_eq!(device.borrow().submissions, 0);
+
+    // Simulate a serial handoff. No pending request or overlapping writer I/O.
+    device.borrow_mut().geometry.exclusively_owned = true;
+    let mut next = bind(&device, UUID);
+    block_on(next.open()).unwrap();
+    block_on(next.put("lab", b"other", b"confirmed")).unwrap();
+    assert_eq!(next.generation(), 4);
+    block_on(next.volume_mut().close()).unwrap();
+    let mut check = reopen(next, &device, false);
+    assert_eq!(block_on(check.get("lab", b"other")).unwrap(), b"confirmed");
+    block_on(check.volume_mut().close()).unwrap();
+    drop(check);
+
+    device.borrow_mut().reset_trace();
+    let stale = block_on(old.put("lab", KEY, b"late"));
+    let submitted = device.borrow().submissions;
+    block_on(old.volume_mut().close()).unwrap();
+    let mut recovered = reopen(old, &device, true);
+    assert_eq!(recovered.generation(), 4);
+    assert_eq!(
+        block_on(recovered.get("lab", b"other")),
+        Ok(b"confirmed".to_vec()),
+        "acknowledged key disappeared after stale PUT {stale:?}, submissions={submitted}"
+    );
+    assert_eq!(block_on(recovered.get("lab", KEY)).unwrap(), original());
+    assert_eq!(stale, Err(E::Closed));
+    assert_eq!(submitted, 0);
+}

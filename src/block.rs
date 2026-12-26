@@ -148,6 +148,7 @@ impl<B: Backend> Volume<B> {
     pub fn state(&self) -> VolumeState {
         self.state
     }
+    /// Point-in-time query. Operations must use admission to latch a lost binding.
     pub fn is_open(&self) -> bool {
         self.state == VolumeState::Open && self.binding_valid()
     }
@@ -176,7 +177,8 @@ impl<B: Backend> Volume<B> {
         self.backend.is_healthy() && self.backend.geometry() == self.geometry
     }
 
-    fn admission(&mut self) -> Result<(), BlockError> {
+    /// Fence a stale handle even if the caller rejects the request before any I/O.
+    pub(crate) fn admission(&mut self) -> Result<(), BlockError> {
         match self.state {
             VolumeState::Closed => return Err(BlockError::Closed),
             VolumeState::Fenced => return Err(BlockError::Fenced),

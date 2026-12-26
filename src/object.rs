@@ -65,8 +65,8 @@ impl<B: Backend> Store<B> {
         self.volume
     }
 
-    fn admission(&self) -> Result<(), ObjectError> {
-        if self.stopped || self.in_flight || !self.volume.is_open() {
+    fn admission(&mut self) -> Result<(), ObjectError> {
+        if self.stopped || self.in_flight || self.volume.admission().is_err() {
             Err(ObjectError::Closed)
         } else {
             Ok(())
@@ -90,7 +90,7 @@ impl<B: Backend> Store<B> {
                 if let Some(allocator) = &mut self.allocator {
                     allocator.discard();
                 }
-                if error == ObjectError::Io || !self.volume.is_open() {
+                if error == ObjectError::Io || self.volume.admission().is_err() {
                     self.stopped = true;
                 }
                 if !self.ready {
@@ -100,7 +100,7 @@ impl<B: Backend> Store<B> {
             }
         }
     }
-    fn ready_for(&self, mutation: bool) -> Result<(), ObjectError> {
+    fn ready_for(&mut self, mutation: bool) -> Result<(), ObjectError> {
         self.admission()?;
         if !self.ready {
             return Err(ObjectError::Closed);
@@ -324,7 +324,7 @@ impl<B: Backend> Store<B> {
         self.finish(result)
     }
     fn validate_key_request(
-        &self,
+        &mut self,
         bucket: &str,
         key: &[u8],
         mutation: bool,
@@ -334,7 +334,7 @@ impl<B: Backend> Store<B> {
             .map_err(|_| ObjectError::NotFound)
     }
     fn validate_key_input(
-        &self,
+        &mut self,
         bucket: &str,
         key: &[u8],
         mutation: bool,

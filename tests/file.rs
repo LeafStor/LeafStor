@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #![cfg(unix)]
 use leafstor::{
-    block::{Backend, BlockError},
+    ObjectError,
+    block::{Backend, BlockError, Volume, VolumeState},
     executor::block_on,
     file::{FileBackend, Fixture},
+    object::Store,
 };
 use std::{
     fs::{File, OpenOptions},
@@ -138,4 +140,54 @@ fn path_rebinding_fences_before_write() {
             .iter()
             .all(|b| *b == 0)
     );
+}
+
+#[test]
+fn restoring_the_image_path_does_not_reactivate_a_stale_store() {
+    let fixture = TestImage::new();
+    let stat = std::fs::metadata(&fixture.image).unwrap();
+    let uuid = "02020202020202020202020202020202";
+    std::fs::write(
+        &fixture.manifest,
+        format!(
+            "LEAFSTOR-OBJECT-1 {} {} {} {ID} {uuid}\n",
+            stat.dev(),
+            stat.ino(),
+            stat.len()
+        ),
+    )
+    .unwrap();
+    let bind = || {
+        let file = Fixture::bind(
+            fixture.image.to_str().unwrap(),
+            fixture.manifest.to_str().unwrap(),
+            ID,
+            Some(uuid),
+        )
+        .unwrap();
+        let volume = Volume::open(FileBackend::new(Rc::new(file)), [1; 16]).unwrap();
+        Store::new(volume, [2; 16]).unwrap()
+    };
+    let mut store = bind();
+    block_on(store.initialize()).unwrap();
+    block_on(store.create_bucket("lab")).unwrap();
+    block_on(store.put("lab", b"k", b"original")).unwrap();
+
+    let moved = fixture.root.join("moved");
+    std::fs::rename(&fixture.image, &moved).unwrap();
+    assert_eq!(block_on(store.get("lab", b"k")), Err(ObjectError::Closed));
+    std::fs::rename(&moved, &fixture.image).unwrap();
+    assert!(store.volume().backend().is_healthy());
+    assert_eq!(store.volume().state(), VolumeState::Fenced);
+    assert_eq!(
+        block_on(store.put("lab", b"k", b"stale")),
+        Err(ObjectError::Closed)
+    );
+    block_on(store.volume_mut().close()).unwrap();
+    drop(store);
+
+    let mut recovered = bind();
+    block_on(recovered.open()).unwrap();
+    assert_eq!(recovered.generation(), 3);
+    assert_eq!(block_on(recovered.get("lab", b"k")).unwrap(), b"original");
 }
