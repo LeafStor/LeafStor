@@ -6,6 +6,8 @@
 
 Development continues on `m2-object-operations`, named for [M2 · Object operations](ROADMAP.md). The branch starts with the Ubuntu/SSD validation and performance baseline recorded below. Multi-page trees, extent paths, range reads, HEAD, DELETE, LIST, bounded caching and safe reclamation remain implementation work; this baseline does not complete M2.
 
+**CRC32C now uses runtime CPU detection.** The [Linux profile](docs/validation/2026-12-27-crc.md) measured 31–33× faster checksum calls and about 4× faster simulated GETs. SPDK image latency varied too much to establish a gain. The physical NVMe results above predate this change.
+
 ## First merge review
 
 The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafStor/pull/1) at `613560c`. The following checks track the original merge criteria and the subsequent M1 recovery tests.
@@ -31,7 +33,8 @@ The [main-branch validation](docs/validation/2026-12-26-ubuntu.md) tested `72110
 
 | Check | Result |
 | --- | --- |
-| `cargo test --locked` and `cargo test --locked --release` | All 49 tests passed in each build across 20 block, 5 file, 5 format, 3 adversarial parser and 16 object/recovery cases. |
+| `cargo test --locked` and `cargo test --locked --release` | All 51 tests passed in each build across 20 block, 5 file, 7 format, 3 adversarial parser and 16 object/recovery cases. |
+| [CRC32C compatibility](docs/validation/2026-12-27-crc.md#compatibility-and-checks) | Independent checksum and unaligned metadata checks passed. The two file versions reopened each other's images. All ten format and parser tests passed with SSE4.2 disabled in QEMU. |
 | Recovery fault injection | All 2,048 subsets of eleven private block writes recovered the original value in the simulator. Fresh processes checked four [failed-flush image outcomes](tests/file/recovery.rs). |
 | Linux zram (earlier WSL2 run) | A new 16 MiB device rejected a competing exclusive open. Fresh workers verified the original, replacement, empty and 1 MiB values. The worker built on the Ubuntu 22.04 host, but its supervisor was not run there. |
 | Rust formatting and Clippy | Formatting checked; portable and ironspdk targets passed Clippy with warnings denied. |
@@ -43,7 +46,7 @@ The [main-branch validation](docs/validation/2026-12-26-ubuntu.md) tested `72110
 | SSD runner safeguards | The original hardware run exercised the resume path after the first attempt stopped on a detected device user. The updated [supervisor tests](scripts/test-ssd-lab.py) passed 11 cases, including partitions appearing during a claim and changes to the adopted partition. |
 | SSD reports | All 11 [synthetic report tests](scripts/test-ssd-report.py) passed. They check worker labels, workload seeds, warm-ups, phase sizes and complete pairs before output. |
 
-On 2026-12-27, Ubuntu 24.04.5 LTS under WSL2 passed both Python suites, the 49 portable tests in each build, formatting, Clippy, the three adapter/worker tests, the native AIO contract, both image suites and two-way interchange. The [image self-test](docs/ssd-testing.md#build-and-non-destructive-checks) passed all five process-kill checkpoints. The revised supervisor still needs a Linux hardware run. The original server's raw JSONL was unavailable for replay.
+On 2026-12-27, Ubuntu 24.04.5 LTS under WSL2 passed both Python suites, the 51 portable tests in each build, formatting, Clippy, the three adapter/worker tests, the native AIO contract, both image suites and two-way interchange. The [image self-test](docs/ssd-testing.md#build-and-non-destructive-checks) passed all five process-kill checkpoints. The revised supervisor and accelerated workers still need a Linux hardware run. The original server's raw JSONL was unavailable for replay.
 
 The SPDK adapter and separate zram harness require Linux. Physical testing used SPDK AIO through the Linux NVMe driver, not direct userspace NVMe. Power loss, RAID, concurrent readers, large namespaces and steady-state reclamation remain unverified.
 
@@ -52,5 +55,5 @@ The SPDK adapter and separate zram harness require Linux. Physical testing used 
 - Keep the [deterministic histories](tests/object/history.rs) and single-device checks as regression tests. The subset sweep covers one direct replacement with whole private blocks.
 - Keep the storage backend boundary independent of ironspdk and SPDK.
 - [Decision 010](docs/decisions/010-object-space.md) records the post-M1 fragmentation strategy. Grouped allocation, multi-extent values, online reclamation and optional compaction remain design work.
-- Profile and improve checksum, repeated leaf read/decode, allocation and adapter CPU costs using the [measured SSD baseline](docs/validation/2026-12-26-ssd.md#cpu-memory-and-observed-io-costs). Apply shared checksum improvements to both comparison candidates.
+- Repeat the [physical SSD comparison](docs/validation/2026-12-26-ssd.md#cpu-memory-and-observed-io-costs) with the shared CRC32C change in both candidates. Investigate repeated leaf decoding and allocation for small GETs and separate buffer copies from device costs for large GETs.
 - RAID, drive replacement, steady-state performance and physical power-loss acceptance remain separate work.

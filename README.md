@@ -16,6 +16,8 @@ The [Ubuntu image test](docs/development.md#object-image-test) uses an ironspdk 
 
 The [SSD comparison](docs/validation/2026-12-26-ssd.md#performance-results) found lower XFS/fsync latency in 11 of 12 comparable workloads. LeafStor's 1 MiB direct reads had 2.7% lower latency, with higher CPU cost. The current prototype demonstrates recovery and backend independence; general performance advantage remains an open goal. The [test workflow](docs/ssd-testing.md) is opt-in and requires an explicitly authorized disposable device.
 
+The [subsequent CPU profile](docs/validation/2026-12-27-crc.md) measures accelerated CRC32C in both candidates. The physical SSD comparison predates this change.
+
 See [project progress](PROGRESS.md) for the [first merge checklist](PROGRESS.md#first-merge-review) and [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) for the replaceable I/O backend contract.
 
 ## Why I started this

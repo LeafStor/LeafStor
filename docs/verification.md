@@ -20,6 +20,7 @@ Use an independent sorted map from bucket and raw key bytes to complete payloads
 | F06 | Insert enough nearly identical long keys to split a leaf, internal page and root. Delete the first key of an interior subtree. | Re-encoding fits every page. Each separator equals its right subtree minimum. All leaves remain at the same depth. |
 | F07 | Fill 128 buckets, request a duplicate and a 129th distinct name. | Return distinct duplicate and capacity errors. No partial catalog write becomes visible. |
 | F08 | Encode a page with an unsupported version or features and a valid checksum. | Reject before traversing children or accepting any write. |
+| F09 | Compare [CRC32C](../tests/format.rs) with a bit-at-a-time oracle across unaligned payloads, block and page boundaries and 1 MiB. Read independently sealed records with and without SSE4.2. | All paths agree on v1 bytes, including the four zero bytes in place of the checksum. Earlier and current binaries reopen each other's images without conversion. |
 
 ## Reading and listing
 

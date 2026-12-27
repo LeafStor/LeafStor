@@ -45,6 +45,28 @@ bash scripts/object-smoke.sh target/debug/leafstor-image
 
 The block smoke script's name is shared by both backends; the supplied binary determines which backend runs. If `CARGO_TARGET_DIR` is set, use the corresponding binary path.
 
+## CRC32C profiling
+
+The portable [format code](../src/format.rs) uses the safe API of `crc32c` 0.6.9. It selects SSE4.2 at runtime on capable x86-64 CPUs and has a software fallback. Leave CPU features at the release defaults. Both the object engine and the filesystem comparison worker use this function. Metadata verification chains the prefix, four zero bytes and suffix. The [v1 format](format.md) and checksum coverage are unchanged.
+
+Run the [in-memory profile](../examples/crc-profile.rs) on an available Linux CPU. It requires neither SPDK nor a disk. The CSV reports elapsed nanoseconds for each batch. Divide by the call count to obtain nanoseconds per call.
+
+```sh
+CARGO_PROFILE_RELEASE_DEBUG=1 cargo build --locked --release --example crc-profile
+profile="${CARGO_TARGET_DIR:-target}/release/examples/crc-profile"
+taskset -c 0 "$profile"
+```
+
+The optional `get-4k` and `get-1m` arguments extend one simulated GET workload for sampling. With Linux perf available to the current user, the following captures user-space samples after a startup delay. Check that fixture creation has finished before interpreting a sample on a slower host.
+
+```sh
+perf record --all-user --no-bpf-event --no-buildid --no-buildid-cache \
+  -e cpu-clock:u -F 997 -D 1200 -- taskset -c 0 "$profile" get-4k
+perf report --stdio --sort dso,symbol
+```
+
+The [paired measurements](validation/2026-12-27-crc.md) include the baseline build procedure and an optional [image comparison](../scripts/profile-crc-images.py). Keep these development measurements separate from [physical SSD testing](ssd-testing.md).
+
 ## SPDK image integration
 
 The adapter uses ironspdk **0.2.7** and SPDK **v26.09**, commit `0bbb7fe4dccfb31e8d446da8822360704949d1e9`. Its native build tools compile SPDK, the ironspdk-sys bindings and a private C ABI bridge; the block and object engine remains Rust. Install the Ubuntu native prerequisites separately. The repository scripts do not invoke a package manager or `sudo`.
