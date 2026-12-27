@@ -2,7 +2,9 @@
 
 [Home](../README.md) · [Block contract](block-storage.md) · [M1](first-milestone.md) · [Decision 008](decisions/README.md#008--use-rust-and-ironspdk-for-the-data-path)
 
-Build and test the Rust block and object layers on Ubuntu 24.04 LTS. The repository pins Rust **1.100.1** in [rust-toolchain.toml](../rust-toolchain.toml) and dependencies in [Cargo.lock](../Cargo.lock). Run the simulator first, then the disposable image harnesses. See [project progress](../PROGRESS.md) for results and verification limits.
+Build and test the Rust block and object layers on Linux. The reference development environment is Ubuntu 24.04 LTS. The repository pins Rust **1.100.1** in [rust-toolchain.toml](../rust-toolchain.toml) and dependencies in [Cargo.lock](../Cargo.lock). Run the simulator first, then the disposable image harnesses. See [project progress](../PROGRESS.md) for results and verification limits.
+
+Hardware experiments and future releases target Linux servers with NVMe or SAS SSDs. Windows can host a development agent, with WSL2 for local Linux regression tests. Record hardware acceptance on the Linux server for each storage interface separately. The [current supervisor](ssd-testing.md) accepts only NVMe namespaces. SAS device identification, ownership checks and hardware acceptance remain pending.
 
 ## Layout and interfaces
 

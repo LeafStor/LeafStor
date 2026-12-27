@@ -2,6 +2,8 @@
 
 [Development](development.md) · [Progress](../PROGRESS.md) · [M1 contract](first-milestone.md)
 
+**Scope.** Run physical experiments on a Linux server. This workflow accepts a dedicated NVMe namespace only. SAS is a future Linux target and needs its own device identification and acceptance checks.
+
 The opt-in [supervisor](../scripts/ssd-lab.py) runs the portable object engine through the ironspdk adapter on a real Linux block device, then compares it with atomic filesystem objects on XFS. This is SPDK **AIO through the Linux NVMe driver**, not SPDK's userspace PCI NVMe driver. No driver binding or hugepage setup is required. The core, disk format and commit protocol are unchanged.
 
 ## Current evidence
@@ -14,6 +16,13 @@ The resumed [physical SSD run](validation/2026-12-26-ssd.md) completed all corre
 
 ## Build and non-destructive checks
 
+Run both regression suites as an ordinary Linux user with Python 3.10 or newer. The [supervisor tests](../scripts/test-ssd-lab.py) simulate ownership and layout changes. The [report tests](../scripts/test-ssd-report.py) use synthetic results. Neither suite requires SPDK or a block device.
+
+```sh
+python3 -I -B scripts/test-ssd-lab.py
+python3 -I -B scripts/test-ssd-report.py
+```
+
 Use the [pinned SPDK prerequisites and build](development.md#spdk-image-integration), plus the host's `xfsprogs`, `nvme-cli` and `util-linux`. These packages were already available on this test host. The supervisor never installs packages or invokes sudo itself.
 
 ```sh
@@ -21,7 +30,6 @@ export SPDK=/tmp/leafstor-spdk-v26.09
 export PKG_CONFIG_PATH="$SPDK/build/lib/pkgconfig"
 cargo build --locked --release -p leafstor-ironspdk
 chmod 755 target/release/leafstor-spdk-lab
-python3 -I -B scripts/test-ssd-lab.py
 python3 -I -B scripts/ssd-lab.py inspect
 python3 -I -B -u scripts/ssd-lab.py self-test \
   --worker target/release/leafstor-spdk-lab \
@@ -47,7 +55,9 @@ sudo unshare --mount --propagation private /usr/bin/python3 -I -B -u \
   --destroy
 ```
 
-Do not reuse the template's placeholders. A fresh run requires a namespace with no partitions. An identity change, mounted device, holder, swap use, persistent process block descriptor, exclusive-claim failure or incorrect geometry stops the run. A permission error while checking other process descriptors also stops it. Detected block-descriptor users receive a bounded wait to exit, without process termination or bypassing the ownership check.
+Do not reuse the template's placeholders. A fresh run requires a namespace with no partitions. The supervisor checks this before and after obtaining the exclusive claim, including each ownership retry. It reads the layout again while holding the claim before allowing the GPT write. Any partition at these checks stops a fresh run, even if it matches the test layout.
+
+An identity change, mounted device, holder, swap use, persistent process block descriptor, exclusive-claim failure or incorrect geometry stops the run. A permission error while checking other process descriptors also stops it. Detected block-descriptor users receive a bounded wait to exit, without process termination or bypassing the ownership check.
 
 To resume an incomplete attempt that already created its test partition, add `--resume-from PATH_TO_OLD_RESULTS` and select a **new** output directory, keeping the explicit device, serial, WWID, capacity and `--destroy` arguments. Resume requires the saved device snapshot to match the current device exactly, including disk sequence. It requires exactly one `p1`, at 1 MiB with length 1 GiB, and revalidates the partition node, parent and exclusive descriptor. Resume reuses that partition without rewriting GPT, then restarts correctness and the entire measurement matrix. Old logs remain intact and the new environment/report references them; no incomplete samples are promoted to successful evidence.
 
@@ -83,7 +93,9 @@ Only a completed run with all correctness gates passing creates `COMPLETE`. Buil
 python3 -I -B scripts/ssd-report.py bench-results/ssd-hardware-new
 ```
 
-The report generator rejects image self-tests and incomplete matrices. It writes `report.md` and `summary.csv`. Preserve `environment.json`, `results.jsonl`, worker diagnostics and `mkfs.txt` alongside them. Environment evidence includes device identity, SMART before/after, CPU, kernel and binary/supervisor hashes.
+The report generator checks the full hardware matrix before writing `report.md` and `summary.csv`. The default is five measured trials per size and candidate. The supervisor accepts five through ten. Only trial zero has `warmup=true`. Both candidates must report the seed `20261226 + trial * 10000 + object_bytes` for each pair. For example, trial 1 at 4 KiB uses `20275322`. The worker identity, phase sizes and verified counts must match the scheduled workload, including warm-ups. Image self-tests and incomplete matrices cannot supply hardware results.
+
+Preserve `environment.json`, `results.jsonl`, worker diagnostics and `mkfs.txt` alongside both outputs. Environment evidence includes device identity, SMART before/after, CPU, kernel and binary/supervisor hashes.
 
 Compare per-trial mean, p50 and p95 latency, operation rate, payload MiB/s and CPU cost. Show the range across five paired repetitions; do not treat individual operations as independent experimental repetitions. Report warm filesystem reads separately from the two direct-I/O paths. Raw service latency excludes independent comparisons; wall time and CPU include comparisons and loop overhead. Sparse p99 samples are retained but do not support strong tail claims.
 

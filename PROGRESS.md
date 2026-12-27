@@ -17,7 +17,7 @@ The first implementation was merged in [PR #1](https://github.com/LeafStor/LeafS
 - [x] **Exercise interrupted publication on a block device.** The [device run at `c54f42a`](docs/validation/2026-12-26-m1.md#device-run) checked five process kills and byte-for-byte recovery. The memory-backed device was removed after verification.
 - [x] **Repeat on a physical SSD.** The [authorized NVMe run](docs/validation/2026-12-26-ssd.md#correctness-and-recovery) passed original/replacement/empty/1 MiB recovery and all five process-kill checkpoints. Every benchmark trial passed fresh-process verification. This does not extend to host reboot or physical power loss.
 
-The [Ubuntu 22.04 host repeat at `72110d0`](docs/validation/2026-12-26-ubuntu.md) passed the portable fault tests and both file/ironspdk image suites, including byte-for-byte process restart and backend interchange. That main-branch run was image-only. The subsequent work, tested under the working branch name `ssd-validation` and now carried on `m2-object-operations`, added the [supervised raw-SSD path](docs/ssd-testing.md), passed its regression checks and completed physical-device acceptance. Recommend maintainer review of this acceptance/benchmark change for a PR into `main`, with M2 implementation and performance optimization remaining development work. No PR was opened or merged by this session.
+The [Ubuntu 22.04 host repeat at `72110d0`](docs/validation/2026-12-26-ubuntu.md) passed the portable fault tests and both file/ironspdk image suites, including byte-for-byte process restart and backend interchange. That main-branch run was image-only. The subsequent [physical NVMe run](docs/validation/2026-12-26-ssd.md) used the supervisor recorded in `255a6d6`. The later supervisor and report checks below used synthetic fixtures. The acceptance and benchmark changes are ready for maintainer review.
 
 ## What works
 
@@ -40,7 +40,10 @@ The [main-branch validation](docs/validation/2026-12-26-ubuntu.md) tested `72110
 | Backend compatibility | The [two-way script](scripts/backend-compat.py) passed file ↔ ironspdk block/object reopening, replacement, empty/1 MiB values and incompatible binding rejection. No reformatting occurs during a handoff. |
 | Physical NVMe acceptance | Authorized 1 GiB partition; exclusive claim, direct AIO, five process kills, reserve checks and byte-for-byte fresh-process recovery passed. No power cycle occurred. |
 | SSD comparison | 40 measured candidate trials plus eight warm-ups passed verification. XFS won 11 of 12 comparable latency cases and used less process CPU throughout. [Data and interpretation](docs/validation/2026-12-26-ssd.md#performance-results). |
-| SSD runner safeguards | Eight Python tests passed; the completed hardware run exercised the strict resume path after the first attempt stopped on a detected device user. Three new Rust adapter/worker unit tests passed. |
+| SSD runner safeguards | The original hardware run exercised the resume path after the first attempt stopped on a detected device user. The updated [supervisor tests](scripts/test-ssd-lab.py) passed 11 cases, including partitions appearing during a claim and changes to the adopted partition. |
+| SSD reports | All 11 [synthetic report tests](scripts/test-ssd-report.py) passed. They check worker labels, workload seeds, warm-ups, phase sizes and complete pairs before output. |
+
+On 2026-12-27, Ubuntu 24.04.5 LTS under WSL2 passed both Python suites, the 49 portable tests in each build, formatting, Clippy, the three adapter/worker tests, the native AIO contract, both image suites and two-way interchange. The [image self-test](docs/ssd-testing.md#build-and-non-destructive-checks) passed all five process-kill checkpoints. The revised supervisor still needs a Linux hardware run. The original server's raw JSONL was unavailable for replay.
 
 The SPDK adapter and separate zram harness require Linux. Physical testing used SPDK AIO through the Linux NVMe driver, not direct userspace NVMe. Power loss, RAID, concurrent readers, large namespaces and steady-state reclamation remain unverified.
 

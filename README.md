@@ -4,6 +4,8 @@
 
 **LeafStor is an open-source storage system written in Rust, currently in development.** The banner shows the planned architecture, from block I/O to the operator's console.
 
+LeafStor targets Linux servers with NVMe or SAS SSDs for experiments and future releases. The [hardware test harness](docs/ssd-testing.md) currently supports NVMe namespaces only. SAS support and acceptance are pending.
+
 I want to build the block layer, manage disks and volumes, protect data with RAID, and serve objects directly from that storage. The same system should let an operator see a failed drive, understand which volumes are affected and follow a replacement through rebuild and verification.
 
 **First milestone.** Put one object on one block device. Restart the process. Read back every byte. The [M1 specification](docs/first-milestone.md) defines the smallest slice that can demonstrate this.
