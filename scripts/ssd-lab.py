@@ -165,8 +165,9 @@ class Device:
 
     @contextlib.contextmanager
     def claim(self, partition=False):
-        self.unchanged()
-        self.wait_unused()
+        # A whole-device claim is only for a fresh GPT. Keep the namespace
+        # partition-free through every retry and the scan under O_EXCL.
+        self.wait_unused(allow_partitions=partition)
         node = self.part if partition else self.path
         expected_size = SIZE if partition else self.initial["bytes"]
         p = Path("/sys/class/block") / node.name
@@ -201,7 +202,8 @@ class Device:
         require(ioctl_u64(fd, 0x80081272) == expected_size, "descriptor size mismatch")
         # Recheck ordinary raw users while retaining the kernel exclusive claim.
         # Only our known claim descriptor is exempted from the scan.
-        self.wait_unused(own_fds=(fd,))
+        partition = node == self.part
+        self.wait_unused(own_fds=(fd,), allow_partitions=partition)
         try:
             competing = os.open(node, FLAGS)
         except OSError as e:
@@ -209,12 +211,20 @@ class Device:
         else:
             os.close(competing)
             raise RuntimeError("second exclusive block open succeeded")
+        # The layout may have changed during the ownership scan. Check it
+        # under the retained claim before handing out a writable descriptor.
+        self.unchanged()
+        layout = self.partition_layout()
+        if partition:
+            require(expected_partition(self.path.name, layout) == self.partdev,
+                    "partition layout or identity changed")
+        else:
+            require(not layout, "initial device has partitions; inspect it separately")
         with os.fdopen(fd, "r+b", buffering=0, closefd=False) as f:
             yield f
         self.unchanged()
 
     def partition(self):
-        self.wait_unused(allow_partitions=False)
         with self.claim() as f:
             sectors = self.initial["logical"]
             table = f"label: gpt\nunit: sectors\n\nstart={ (1 << 20) // sectors }, size={ SIZE // sectors }, type=L\n"
