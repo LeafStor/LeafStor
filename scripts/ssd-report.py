@@ -8,6 +8,8 @@ import math
 from pathlib import Path
 import statistics
 
+WORKERS = {"leafstor": "leafstor-spdk-aio", "filesystem": "filesystem-atomic-fsync"}
+
 
 def require(ok, message):
     if not ok:
@@ -18,31 +20,50 @@ def percentile(values, q):
     return sorted(values)[max(0, math.ceil(len(values) * q) - 1)]
 
 
+def check_trial(record, env):
+    """Check the worker's own labels against the supervisor's workload schedule."""
+    candidate, size, trial = record["candidate"], record["size"], record["trial"]
+    result = record["result"]
+    label = f"{candidate} size={size} trial={trial}"
+    require(candidate in WORKERS and result.get("candidate") == WORKERS[candidate],
+            f"candidate mismatch for {label}")
+    require(type(trial) is int and 0 <= trial <= env["trials"], f"invalid trial for {label}")
+    require(record.get("warmup") is (trial == 0), f"warmup mismatch for {label}")
+    require(type(size) is int and size in env["sizes"] and result["size"] == size,
+            f"size mismatch for {label}")
+    # Recompute independently so even two matching but misplaced results fail.
+    seed = 20261226 + trial * 10000 + size
+    require(type(result.get("seed")) is int and result["seed"] == seed,
+            f"seed mismatch for {label}")
+    require(result["count"] == record["verification"]["verified"] == env["count"],
+            f"verification mismatch for {label}")
+    return candidate, size, trial
+
+
 def summarize(root):
     require((root / "COMPLETE").is_file(), "hardware run has not completed")
     env = json.loads((root / "environment.json").read_text())
     records = [json.loads(line) for line in (root / "results.jsonl").read_text().splitlines()]
     require(any(r.get("acceptance") == "passed" and r.get("process_kills") == 5 for r in records),
             "no passing hardware acceptance record")
+    require(env["sizes"] == [0, 4096, 65536, 1048576] and env["count"] == 128
+            and type(env["trials"]) is int and 5 <= env["trials"] <= 10,
+            "unexpected hardware workload")
     trials = [r for r in records if "trial" in r]
-    require(len(trials) == len(env["sizes"]) * (env["trials"] + 1) * 2,
+    require(len(trials) == len(env["sizes"]) * (env["trials"] + 1) * len(WORKERS),
             "missing or unexpected trial records")
     seen, rows = set(), []
     for r in trials:
-        identity = (r["candidate"], r["size"], r["trial"])
-        require(identity not in seen and r["size"] in env["sizes"]
-                and 0 <= r["trial"] <= env["trials"], "duplicate or invalid trial")
+        identity = check_trial(r, env)
+        require(identity not in seen, f"duplicate trial {identity}")
         seen.add(identity)
         result = r["result"]
-        require(result["size"] == r["size"] and result["count"] == env["count"]
-                and r["verification"]["verified"] == env["count"], "verification mismatch")
         names = ["create", "overwrite", "get-direct"]
         if r["candidate"] == "filesystem":
             names.append("get-warm")
-        else:
-            require(r["candidate"] == "leafstor", "unknown candidate")
         require(sorted(p["phase"] for p in result["phases"]) == sorted(names), "missing phase")
         for p in result["phases"]:
+            require(p.get("object_bytes") == r["size"], f"phase size mismatch for {identity}")
             expected = env["count"] * {"create": 1, "overwrite": 2, "get-direct": 4, "get-warm": 4}[p["phase"]]
             lat = p["latency_ns"]
             require(p["operations"] == expected == len(lat) and min(lat) > 0
