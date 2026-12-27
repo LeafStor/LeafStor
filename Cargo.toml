@@ -11,6 +11,7 @@ default-members = ["."]
 resolver = "3"
 
 [dependencies]
+crc32c = "0.6.9"
 getrandom = "0.3"
 
 [target.'cfg(unix)'.dependencies]

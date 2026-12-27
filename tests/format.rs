@@ -9,19 +9,89 @@ fn owner() -> Bucket {
     }
 }
 // Independent bit-at-a-time checksum, including structurally invalid records.
-fn seal(b: &mut [u8], off: usize) -> u32 {
-    b[off..off + 4].fill(0);
+fn reference_crc(b: &[u8]) -> u32 {
     let mut crc = u32::MAX;
-    for byte in b.iter() {
+    for byte in b {
         crc ^= u32::from(*byte);
         for _ in 0..8 {
             crc = (crc >> 1) ^ if crc & 1 != 0 { 0x82f63b78 } else { 0 };
         }
     }
-    crc = !crc;
+    !crc
+}
+fn seal(b: &mut [u8], off: usize) -> u32 {
+    b[off..off + 4].fill(0);
+    let crc = reference_crc(b);
     b[off..off + 4].copy_from_slice(&crc.to_le_bytes());
     crc
 }
+#[test]
+fn crc_matches_reference_across_alignment_and_transfer_boundaries() {
+    let data: Vec<u8> = (0..VALUE_MAX + 8).map(|i| (i % 251) as u8).collect();
+    for start in 0..8 {
+        for len in (0..=32).chain([
+            255,
+            256,
+            257,
+            767,
+            768,
+            769,
+            4095,
+            4096,
+            4097,
+            8193,
+            PAGE_BYTES - 1,
+            PAGE_BYTES,
+            PAGE_BYTES + 1,
+            24575,
+            24576,
+            24577,
+            65536,
+        ]) {
+            let bytes = &data[start..start + len];
+            assert_eq!(
+                crc32c(bytes),
+                reference_crc(bytes),
+                "start={start} len={len}"
+            );
+        }
+    }
+    let max_body = &data[3..3 + VALUE_MAX];
+    assert_eq!(crc32c(max_body), reference_crc(max_body));
+}
+
+#[test]
+fn unaligned_metadata_matches_independently_sealed_v1_records() {
+    let mut slot = Slot {
+        generation: 2,
+        catalog_lba: 4,
+        catalog_crc: 0,
+    };
+    let catalog = Catalog {
+        buckets: vec![owner()],
+    };
+    let mut page = catalog_encode(&UUID, &slot, &catalog).unwrap();
+    let original = page.clone();
+    slot.catalog_crc = seal(&mut page, 40);
+    assert_eq!(page, original);
+    let mut block = slot_encode(&UUID, 256, &slot).unwrap();
+    let original = block.clone();
+    seal(&mut block, 68);
+    assert_eq!(block, original);
+    for start in 0..8 {
+        let mut image = vec![0xa5; start];
+        image.extend_from_slice(&block);
+        image.extend_from_slice(&page);
+        let (stored_slot, stored_page) = image[start..].split_at(block.len());
+        let recovered = slot_decode(stored_slot, &UUID, 256).unwrap();
+        assert_eq!(recovered, slot);
+        assert_eq!(
+            catalog_decode(stored_page, &UUID, 256, &recovered).unwrap(),
+            catalog
+        );
+    }
+}
+
 fn u16at(b: &[u8], n: usize) -> usize {
     u16::from_le_bytes(b[n..n + 2].try_into().unwrap()) as usize
 }

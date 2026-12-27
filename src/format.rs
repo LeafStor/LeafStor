@@ -62,27 +62,18 @@ fn put64(b: &mut [u8], n: usize, x: u64) {
 fn zero(b: &[u8]) -> bool {
     b.iter().all(|v| *v == 0)
 }
-fn update(mut crc: u32, bytes: &[u8]) -> u32 {
-    const TABLE: [u32; 16] = [
-        0, 0x105ec76f, 0x20bd8ede, 0x30e349b1, 0x417b1dbc, 0x5125dad3, 0x61c69362, 0x7198540d,
-        0x82f63b78, 0x92a8fc17, 0xa24bb5a6, 0xb21572c9, 0xc38d26c4, 0xd3d3e1ab, 0xe330a81a,
-        0xf36e6f75,
-    ];
-    for byte in bytes {
-        crc ^= u32::from(*byte);
-        crc = (crc >> 4) ^ TABLE[(crc & 15) as usize];
-        crc = (crc >> 4) ^ TABLE[(crc & 15) as usize];
-    }
-    crc
-}
+
+/// Version 1 Castagnoli checksum. The crate selects CPU instructions or software at runtime.
 pub fn crc32c(bytes: &[u8]) -> u32 {
-    !update(u32::MAX, bytes)
+    crc32c::crc32c(bytes)
 }
+
 fn record_crc(bytes: &[u8], offset: usize) -> u32 {
-    !update(
-        update(update(u32::MAX, &bytes[..offset]), &[0; 4]),
-        &bytes[offset + 4..],
-    )
+    // Append takes a finalized CRC. Cover the entire record with its own
+    // checksum field treated as zero, without copying or modifying the page.
+    let prefix = crc32c(&bytes[..offset]);
+    let zeroed = crc32c::crc32c_append(prefix, &[0; 4]);
+    crc32c::crc32c_append(zeroed, &bytes[offset + 4..])
 }
 pub fn page_crc(bytes: &[u8]) -> u32 {
     u32_at(bytes, 40)
