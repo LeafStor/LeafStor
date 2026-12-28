@@ -14,9 +14,9 @@ The Rust engine stores keys, metadata and payloads directly in a LeafStor block 
 
 The [Ubuntu image test](docs/development.md#object-image-test) uses an ironspdk adapter over SPDK AIO to supply a disposable block member. The core also runs with a deterministic simulator and a file backend, without SPDK. The object engine uses no per-object files or host directory index.
 
-The [SSD comparison](docs/validation/2026-12-26-ssd.md#performance-results) found lower XFS/fsync latency in 11 of 12 comparable workloads. LeafStor's 1 MiB direct reads had 2.7% lower latency, with higher CPU cost. The current prototype demonstrates recovery and backend independence; general performance advantage remains an open goal. The [test workflow](docs/ssd-testing.md) is opt-in and requires an explicitly authorized disposable device.
+The [updated SSD comparison](docs/validation/2026-12-28-ssd-crc.md) measured 3.1–9.7× LeafStor speedups after checksum acceleration. Against filesystem objects using the same accelerated checksum, LeafStor's 1 MiB direct reads had 28.8% lower latency with about 19% more process CPU. XFS/fsync still led the other 11 comparable workloads. The current prototype demonstrates recovery, backend independence and a specific large-read advantage; general performance advantage remains an open goal. The [test workflow](docs/ssd-testing.md) is opt-in and requires an explicitly authorized disposable device.
 
-The [subsequent CPU profile](docs/validation/2026-12-27-crc.md) measures accelerated CRC32C in both candidates. The physical SSD comparison predates this change.
+The CPU profiles on [WSL2](docs/validation/2026-12-27-crc.md) and the [EPYC server](docs/validation/2026-12-28-ubuntu-crc.md) measure checksum and simulator costs separately from the physical SSD results.
 
 See [project progress](PROGRESS.md) for the [first merge checklist](PROGRESS.md#first-merge-review) and [decision 009](docs/decisions/README.md#009--keep-storage-backends-replaceable) for the replaceable I/O backend contract.
 

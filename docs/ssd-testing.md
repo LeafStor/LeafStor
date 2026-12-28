@@ -14,6 +14,8 @@ The first authorized physical-device attempt on 2026-12-26 created the expected 
 
 The resumed [physical SSD run](validation/2026-12-26-ssd.md) completed all correctness gates and 48 candidate trials, including eight warm-ups. Raw worker I/O, private XFS mounting, exclusive claims and the resume path were exercised on hardware. All final objects matched after process restart. XFS had lower mean latency in 11 of 12 comparable workloads; no general performance advantage was demonstrated. Recommend review of this acceptance/benchmark change, with performance and power-loss testing remaining development work. Results are in `bench-results/ssd-nvme1-2026-12-26-r2/`.
 
+The [December 28 server review](validation/2026-12-28-ubuntu-crc.md) passed the revised supervisor/report tests, accelerated image self-test, native AIO and compatibility suites. The stricter reporter also reproduced the original physical summary exactly. Both [subsequent physical repeats](validation/2026-12-28-ssd-crc.md) completed: the preserved old worker and accelerated worker each passed all recovery gates, 40 measured trials and eight warm-ups. LeafStor latency improved by 3.1–9.7×; its accelerated 1 MiB direct GET had 28.8% lower latency than accelerated filesystem objects, while XFS won the other 11 cases. The revised supervisor's strict resume and under-claim layout checks were exercised on hardware.
+
 ## Build and non-destructive checks
 
 Run both regression suites as an ordinary Linux user with Python 3.10 or newer. The [supervisor tests](../scripts/test-ssd-lab.py) simulate ownership and layout changes. The [report tests](../scripts/test-ssd-report.py) use synthetic results. Neither suite requires SPDK or a block device.

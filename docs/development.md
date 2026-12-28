@@ -143,7 +143,7 @@ The five intentional worker kills exercise process restart while Linux continues
 
 ## Physical SSD comparison
 
-The opt-in [SSD acceptance and performance workflow](ssd-testing.md) adds a supervised raw-block binding behind the existing ironspdk adapter. It compares LeafStor with atomic XFS objects using file and directory fsync. Its image self-test, regression checks and [authorized physical-SSD run](validation/2026-12-26-ssd.md) passed. Each hardware run requires explicit authorization for the named disposable SSD. The worker never accepts a writable device pathname.
+The opt-in [SSD acceptance and performance workflow](ssd-testing.md) adds a supervised raw-block binding behind the existing ironspdk adapter. It compares LeafStor with atomic XFS objects using file and directory fsync. Its image self-test, regression checks and [authorized physical-SSD repeats](validation/2026-12-28-ssd-crc.md) passed with both the original and accelerated checksum workers. Each hardware run requires explicit authorization for the named disposable SSD. The worker never accepts a writable device pathname.
 
 ## Recording evidence
 

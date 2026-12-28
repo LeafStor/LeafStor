@@ -10,6 +10,8 @@ By default, use a short branch name without a prefix, such as `object-recovery`.
 
 The first implementation has merged into `main`; branch new work from `main`. Read the [first merge checklist and current evidence](PROGRESS.md#first-merge-review) at the start of each session. Before handoff, compare the latest object test results with the checklist and update it when the evidence changes.
 
+For ongoing M2 work, also read the [M2 handoff](docs/m2-handoff.md). Keep it current when implementation status, the next step or supporting evidence changes. It separates completed validation from the unfinished cache and object operations.
+
 Tell the maintainer whether to keep developing or review a PR into `main`. Name any missing or failing checks. When the first object survives a restart byte for byte and the key fault tests pass, recommend a merge review and link the results. Leave the decision to the maintainer. Passing the checklist alone does not authorize opening a PR, merging or deleting the branch.
 
 ## Preserve the design contract
